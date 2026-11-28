@@ -213,7 +213,12 @@ function Legend({ sample, children }: { sample: ReactNode; children: string }) {
 function FreeWindows({ plan, state, me, isOrganiser, organiser, whoDone }: StepProps & { whoDone: ReactNode }) {
   const [confirming, setConfirming] = useState<number | null>(null)
   const [asking, setAsking] = useState(false)
-  const tripDays = state.tripDuration
+  // The length the organiser just tapped, shown until the server sends it back. Without it, a second tap before
+  // the answer counts from the old length, and quick taps on + get lost (5 taps became 3 days in a test).
+  const [tapped, setTapped] = useState<number | null>(null)
+  if (tapped !== null && state.tripDuration === tapped) setTapped(null)
+  const tripDays = tapped ?? state.tripDuration
+  const setLength = (days: number) => { setTapped(days); plan.setLength(days) }
   const top = leadingRange(state.dateRanges, tripDays)
   // Someone who has not marked anything looks free on every day, so the organiser is asked first
   // while anyone has not pressed "I'm done" yet
@@ -227,9 +232,9 @@ function FreeWindows({ plan, state, me, isOrganiser, organiser, whoDone }: StepP
         <h3 id="free-title" className="font-extrabold">Free for everyone</h3>
         {isOrganiser ? (
           <div role="group" aria-label="Trip length" title="Trip length" className="flex items-center gap-1 rounded-full bg-canvas p-1 text-sm">
-            <StepButton label="Shorter trip" disabled={!tripDays || tripDays <= 1} onClick={() => plan.setLength((tripDays ?? 2) - 1)} path="M5 12h14" />
+            <StepButton label="Shorter trip" disabled={!tripDays || tripDays <= 1} onClick={() => setLength((tripDays ?? 2) - 1)} path="M5 12h14" />
             <span aria-live="polite" className="min-w-14 text-center font-bold">{tripDays ? `${tripDays} ${tripDays === 1 ? 'day' : 'days'}` : 'Length'}</span>
-            <StepButton label="Longer trip" disabled={!!tripDays && tripDays >= MAX_DAYS} onClick={() => plan.setLength((tripDays ?? 0) + 1)} path="M12 5v14M5 12h14" />
+            <StepButton label="Longer trip" disabled={!!tripDays && tripDays >= MAX_DAYS} onClick={() => setLength((tripDays ?? 0) + 1)} path="M12 5v14M5 12h14" />
           </div>
         ) : <span className="text-sm text-muted"><span className="sr-only">Trip length: </span><strong className="text-roche">{tripDays ? `${tripDays} ${tripDays === 1 ? 'day' : 'days'}` : 'Length not chosen'}</strong></span>}
       </div>

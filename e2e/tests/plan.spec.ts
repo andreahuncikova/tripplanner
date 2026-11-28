@@ -73,7 +73,7 @@ test('the group suggests places and votes, and the organiser confirms the winner
   await mia.getByRole('button', { name: 'Confirm Bali as destination' }).click()
   await expect(datesHeading(mia)).toBeVisible()
   await expect(datesHeading(theo)).toBeVisible()
-  await expect(currentStep(theo)).toHaveText(/Dates/)
+  await expect(currentStep(theo)).toHaveText(/Availability/)
   await expect(theo.getByRole('list', { name: 'Planning steps' })).toContainText('Destination, done')
   expect(await summary(mia, code)).toMatchObject({ phase: 'calendar', approvedDest: 'Bali' })
 })
@@ -111,7 +111,7 @@ test('everyone marks busy days, the organiser finds free windows and confirms th
 
   // Two windows: before and after the 10th. The card now asks for a vote
   await expect(theo.getByRole('button', { name: /^Vote for 1 – 9 / })).toBeVisible()
-  await expect(theo.getByRole('heading', { name: 'Step 2: Vote for your dates' })).toBeVisible()
+  await expect(theo.getByRole('heading', { name: 'Step 3: Vote for your dates' })).toBeVisible()
   await theo.getByRole('button', { name: /^Vote for 11 – / }).click()
   await expect(theo.getByRole('button', { name: /^Your vote 11 – / })).toBeVisible()
 

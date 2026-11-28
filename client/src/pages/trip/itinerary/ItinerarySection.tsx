@@ -52,7 +52,6 @@ export default function ItinerarySection({ plan, stays }: { plan: TripPlan; stay
         {cover && cover.gaps.length > 0 && (
           <Link
             to="../stays"
-            role="status"
             className="group flex items-center gap-2 rounded-full border border-chemin-line bg-chemin-light py-1.5 pr-3.5 pl-3 text-sm text-chemin-dark hover:text-chemin-dark"
           >
             <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-chemin" />
