@@ -240,7 +240,8 @@ function Linked({ text }: { text: string }) {
 
 // The card under a message with a link, filled in by the server a moment after sending ('msg:preview').
 // A link from a booking site, or with a price, can go to the Stays tab with one tap.
-function LinkCard({ preview: p, stays, inWindow }: { preview: LinkPreview; stays?: TripStays; inWindow?: boolean }) {
+// pin: the Save button for the chat's Saved list, next to Add to Stays
+function LinkCard({ preview: p, stays, inWindow, pin }: { preview: LinkPreview; stays?: TripStays; inWindow?: boolean; pin?: { saved: boolean; toggle: () => void } }) {
   const toast = useToast()
   const [busy, setBusy] = useState(false)
   const name = p.title ?? platformName(p)
@@ -272,6 +273,25 @@ function LinkCard({ preview: p, stays, inWindow }: { preview: LinkPreview; stays
       {saved ? 'In Stays ✓' : busy ? 'Saving…' : '+ Add to Stays'}
     </button>
   )
+  const pinButton = pin && (
+    <button
+      type="button"
+      onClick={pin.toggle}
+      aria-pressed={pin.saved}
+      className={cn(
+        'flex min-h-9 items-center gap-1.5 rounded-[10px] px-3 text-sm font-bold',
+        photos.length
+          ? 'border border-white/40 bg-white/15 text-white backdrop-blur-sm hover:bg-white/25'
+          : 'px-0 text-sommet hover:text-sommet-dark',
+      )}
+    >
+      <BookmarkIcon filled={pin.saved} />
+      {pin.saved ? 'Saved' : 'Save'}
+    </button>
+  )
+  const buttons = (saveButton || pinButton) && (
+    <div className={cn('flex flex-wrap items-center', photos.length ? 'gap-2' : 'gap-4')}>{saveButton}{pinButton}</div>
+  )
 
   // With photos: the same look as the stay cards in the Stays tab, only smaller
   if (photos.length) {
@@ -286,7 +306,7 @@ function LinkCard({ preview: p, stays, inWindow }: { preview: LinkPreview; stays
             {details && <span className="text-xs text-white/85">{details}</span>}
           </a>
           {p.cityCredit === 'osm' && <OsmCredit className="-mt-1 text-white/70" />}
-          {saveButton}
+          {buttons}
         </div>
       </article>
     )
@@ -302,7 +322,7 @@ function LinkCard({ preview: p, stays, inWindow }: { preview: LinkPreview; stays
         </div>
       </a>
       {p.cityCredit === 'osm' && <OsmCredit className="block px-3 pb-2 text-muted" />}
-      {saveButton && <div className="border-t border-line px-3 py-1">{saveButton}</div>}
+      {buttons && <div className="border-t border-line px-3 py-1">{buttons}</div>}
     </div>
   )
 }
@@ -344,25 +364,32 @@ function Message({ message: m, mine, inWindow, stays, photo, onPhotoLoad, onSave
   // wrap-anywhere also breaks a long word or link without spaces, which break-words leaves sticking out of the bubble
   const text = cn('max-w-full wrap-anywhere whitespace-pre-wrap px-3 py-2.5 leading-snug', inWindow ? 'text-sm' : 'text-base')
   const id = m._id
-  // The bookmark puts the message in Saved, or takes it out again
+  const toggle = id ? () => onSave(id, !m.saved) : undefined
+  // The bookmark puts the message in Saved, or takes it out again. A link card has its own Save button instead,
+  // and a file gets the word next to the bookmark, because links and files are what people save most.
   const meta = (
     <span className="flex items-center gap-1 text-xs font-bold text-muted">
       {mine ? 'You' : m.username} · {m.time}
-      {id && (
+      {toggle && !m.preview && (
         <button
           type="button"
-          onClick={() => onSave(id, !m.saved)}
+          onClick={toggle}
           aria-pressed={!!m.saved}
           aria-label={m.saved ? 'Remove from Saved' : 'Save this message'}
           title={m.saved ? `Saved by ${m.saved.username}` : 'Save'}
-          className={cn('-my-1.5 flex size-7 items-center justify-center rounded-full hover:bg-line', m.saved ? 'text-sommet' : 'text-faint hover:text-roche')}
+          className={cn(
+            '-my-1.5 flex h-7 items-center justify-center gap-1 rounded-full hover:bg-line',
+            m.file ? 'px-2' : 'w-7',
+            m.saved ? 'text-sommet' : 'text-muted hover:text-roche',
+          )}
         >
           <BookmarkIcon filled={!!m.saved} />
+          {m.file && <span aria-hidden="true">{m.saved ? 'Saved' : 'Save'}</span>}
         </button>
       )}
     </span>
   )
-  const card = m.preview && <LinkCard preview={m.preview} stays={stays} inWindow={inWindow} />
+  const card = m.preview && <LinkCard preview={m.preview} stays={stays} inWindow={inWindow} pin={toggle && { saved: !!m.saved, toggle }} />
   const file = m.file && <Attached file={m.file} inWindow={inWindow} onPhotoLoad={onPhotoLoad} />
 
   // Your own messages on the right, with your avatar beside them as the others have theirs.
