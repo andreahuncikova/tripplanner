@@ -110,9 +110,10 @@ export default function ChatPanel({ chat, inWindow, stays, members }: { chat: Tr
   }
 
   const tabs = (
-    <div className="border-b border-line bg-white px-3 py-2">
+    <div className="border-b border-line bg-white px-3 py-1.5">
       <Tabs
         label="Chat"
+        size="sm"
         value={view}
         onChange={setView}
         items={[{ value: 'messages', label: 'Messages' }, { value: 'saved', label: chat.saved.length ? `Saved (${chat.saved.length})` : 'Saved' }]}
