@@ -38,3 +38,6 @@ export const Logo = ({ light, size = 32 }: { light?: boolean; size?: number }) =
     </svg>
   )
 }
+// filled: the message is in the chat's Saved list
+export const BookmarkIcon = ({ filled }: { filled?: boolean }) => <svg {...base} width={16} height={16} fill={filled ? 'currentColor' : 'none'}><path d="M6 4h12v17l-6-4-6 4z" /></svg>
+export const LinkIcon = () => <svg {...base} width={20} height={20}><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></svg>

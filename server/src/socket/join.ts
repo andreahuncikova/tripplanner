@@ -1,7 +1,7 @@
 import Group from '../models/Group';
 import { normalizeInviteCode } from '../validation';
 import { getOnline, serialize, toOnline } from './helpers';
-import { lastMessages } from '../messages';
+import { lastMessages, savedMessages } from '../messages';
 import { staysState } from '../stays';
 import type { AppSocket, Ctx } from '../types';
 
@@ -28,7 +28,7 @@ export default function register(socket: AppSocket, { io, sessions, userId, user
       const g = inviteCode && await Group.findOne({ inviteCode, 'members.userId': userId });
       if (n !== latest) return;
       if (!g || !inviteCode) { socket.emit('err', 'Trip not found'); return; }
-      const [messages, stays] = await Promise.all([lastMessages(g._id), staysState(g)]);
+      const [messages, saved, stays] = await Promise.all([lastMessages(g._id), savedMessages(g._id), staysState(g)]);
       if (n !== latest) return;
 
       // One socket serves the whole app, so a trip opened before this one is left first
@@ -39,8 +39,8 @@ export default function register(socket: AppSocket, { io, sessions, userId, user
       // Join the Socket.io room so broadcasts to this group reach this socket
       socket.join(inviteCode);
 
-      // Send the full group state + the newest messages to the joining client
-      socket.emit('joined', { ...serialize(g, getOnline(sessions, inviteCode)), messages });
+      // Send the full group state + the newest messages and the saved ones to the joining client
+      socket.emit('joined', { ...serialize(g, getOnline(sessions, inviteCode)), messages, saved });
       socket.emit('stays', stays);
 
       // Tell everyone else in the room that someone new joined

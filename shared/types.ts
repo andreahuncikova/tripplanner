@@ -51,6 +51,15 @@ export interface ChatMessage {
   preview?: LinkPreview
   // A photo or a PDF sent with the message; the text may then be empty
   file?: ChatFile
+  // Kept in the chat's Saved list, so a link or file does not get lost among the messages
+  saved?: SavedBy
+}
+
+// Who saved a message to the chat's Saved list, and when (ISO time)
+export interface SavedBy {
+  userId: string
+  username: string
+  at: string
 }
 
 // A file in the chat: UploadedFile without its id. url is our own /api/files/<id> (lib/files.ts fileSrc).
@@ -223,6 +232,8 @@ export interface ClientToServerEvents {
   msg: (data: string | ChatMessageInput) => void
   // Sent while the user types; the client sends it at most every few seconds.
   typing: () => void
+  // Put a message in the chat's Saved list, or take it out. Any member may do both.
+  'msg:save': (data: { id: string; saved: boolean }) => void
 
   'dest:suggest': (name: string) => void
   'dest:vote': (destId: string) => void
@@ -276,8 +287,8 @@ export interface ClientToServerEvents {
 
 // What the server sends.
 export interface ServerToClientEvents {
-  // Answer to 'join': the whole trip plus the last 60 messages.
-  joined: (data: TripState & { messages: ChatMessage[] }) => void
+  // Answer to 'join': the whole trip, the last 60 messages and the saved ones (newest saved first).
+  joined: (data: TripState & { messages: ChatMessage[]; saved: ChatMessage[] }) => void
   // The whole trip again, after most changes.
   state: (data: TripState) => void
   err: (message: string) => void
@@ -287,6 +298,9 @@ export interface ServerToClientEvents {
   msg: (message: ChatMessage) => void
   // The link preview of a message that was just sent, once the server has read the page
   'msg:preview': (data: { id: string; preview: LinkPreview }) => void
+  // A message was saved or taken out of Saved; message.saved tells which. The whole message comes along,
+  // because a saved message can be older than the ones the chat has loaded.
+  'msg:saved': (message: ChatMessage) => void
   // Someone else is typing; the client hides it again after a few seconds without a new one.
   typing: (username: string) => void
 

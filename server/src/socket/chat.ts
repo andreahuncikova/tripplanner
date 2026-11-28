@@ -1,5 +1,6 @@
 import { checkMessage } from '../validation';
-import { addMessage, setPreview } from '../messages';
+import { isValidObjectId } from 'mongoose';
+import { addMessage, setPreview, setSaved } from '../messages';
 import { allowPreview, checkLink, firstLink, getPreview } from '../preview';
 import { fileUrl, findFile, isFileId } from '../files';
 import type { ChatFile } from '../../../shared/types';
@@ -59,6 +60,17 @@ export default function register(socket: AppSocket, { io, sessions, userId, user
       io.to(s.code).emit('msg', msg);
       if (msg._id && text) await addLinkPreview(io, s.code, userId, msg._id, text);
     } catch (e) { console.error('[msg]', (e as Error).message); }
+  });
+
+  // Save a message to the chat's Saved list or take it out. The list belongs to the whole group,
+  // so any member may do both; everyone with the trip open gets the message as it is now.
+  socket.on('msg:save', async data => {
+    try {
+      const s = sessions[socket.id];
+      if (!s || !isValidObjectId(data?.id)) return;
+      const msg = await setSaved(s.groupId, String(data.id), data?.saved === true ? { userId, username } : null);
+      if (msg) io.to(s.code).emit('msg:saved', msg);
+    } catch (e) { console.error('[msg:save]', (e as Error).message); }
   });
 
   // Typing indicator — sent to everyone except the sender (socket.to skips the sender)

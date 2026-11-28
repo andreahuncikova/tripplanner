@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useId, useRef, useState, type ClipboardEvent, type FormEvent } from 'react'
 import type { ChatFile, ChatMessage, LinkPreview, Member, UploadedFile } from '@shared/types'
 import { useAuth } from '../../auth/useAuth'
-import { Avatar, useToast } from '../../components/ui'
-import { AttachIcon, CloseIcon, FileIcon, SendIcon } from '../../components/layout/icons'
+import { Avatar, Tabs, useToast } from '../../components/ui'
+import { AttachIcon, BookmarkIcon, CloseIcon, FileIcon, LinkIcon, SendIcon } from '../../components/layout/icons'
 import { cn } from '../../lib/cn'
 import { CHAT_FILE_MAX, CHAT_FILE_TYPES, deleteUpload, fileSrc, formatSize, uploadFile } from '../../lib/files'
 import type { TripChat } from '../../socket/useTripChat'
@@ -26,6 +26,7 @@ interface Attachment {
 // The group chat from the Chat and Desk-Chat mockups: a tab that fills the screen on phones,
 // and the floating window on desktop (inWindow), where the messages sit on a lighter background with bordered bubbles.
 // Photos and PDFs are sent with the paperclip, or pasted into the message field.
+// The bookmark above a message puts it in Saved, the second tab, so a link or file does not get lost in the chat.
 // stays: lets a link card save its link to the Stays tab
 // `members` gives each message the current profile photo of who wrote it
 export default function ChatPanel({ chat, inWindow, stays, members }: { chat: TripChat; inWindow?: boolean; stays?: TripStays; members?: Member[] }) {
@@ -33,6 +34,7 @@ export default function ChatPanel({ chat, inWindow, stays, members }: { chat: Tr
   const toast = useToast()
   const [text, setText] = useState('')
   const [attachment, setAttachment] = useState<Attachment | null>(null)
+  const [view, setView] = useState<'messages' | 'saved'>('messages')
   // The attachment now, for an upload that finishes after it was removed or replaced
   const current = useRef<Attachment | null>(null)
   const list = useRef<HTMLOListElement>(null)
@@ -40,10 +42,10 @@ export default function ChatPanel({ chat, inWindow, stays, members }: { chat: Tr
   const field = useRef<HTMLInputElement>(null)
   const inputId = useId()
 
-  // Keep the newest message in view.
+  // Keep the newest message in view, also when coming back from Saved.
   useEffect(() => {
     if (list.current) list.current.scrollTop = list.current.scrollHeight
-  }, [chat.messages.length])
+  }, [chat.messages.length, view])
 
   // A photo is taller once it has loaded; the newest one stays in view when the chat was at the bottom
   const keepAtBottom = useCallback(() => {
@@ -107,8 +109,29 @@ export default function ChatPanel({ chat, inWindow, stays, members }: { chat: Tr
     }
   }
 
+  const tabs = (
+    <div className="border-b border-line bg-white px-3 py-2">
+      <Tabs
+        label="Chat"
+        value={view}
+        onChange={setView}
+        items={[{ value: 'messages', label: 'Messages' }, { value: 'saved', label: chat.saved.length ? `Saved (${chat.saved.length})` : 'Saved' }]}
+      />
+    </div>
+  )
+
+  if (view === 'saved') {
+    return (
+      <div className="flex min-h-0 flex-1 flex-col">
+        {tabs}
+        <SavedList chat={chat} mineId={user?._id} inWindow={inWindow} />
+      </div>
+    )
+  }
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
+      {tabs}
       <div className={cn('flex min-h-0 flex-1 flex-col', inWindow ? 'bg-chat' : 'bg-canvas')}>
         {/* The first item's mt-auto keeps a short chat at the bottom, next to the message field. */}
         <ol ref={list} aria-label="Messages" className="flex flex-1 flex-col gap-2.5 overflow-y-auto px-4 pt-4 pb-2 [&>:first-child]:mt-auto">
@@ -116,7 +139,7 @@ export default function ChatPanel({ chat, inWindow, stays, members }: { chat: Tr
             <li className="mb-auto text-center text-sm text-muted">No messages yet. Say hi to the group!</li>
           )}
           {chat.messages.map((m, i) => (
-            <Message key={m._id ?? i} message={m} mine={!m.system && m.userId === user?._id} inWindow={inWindow} stays={stays} photo={members?.find(x => x.userId === m.userId)?.photo} onPhotoLoad={keepAtBottom} />
+            <Message key={m._id ?? i} message={m} mine={!m.system && m.userId === user?._id} inWindow={inWindow} stays={stays} photo={members?.find(x => x.userId === m.userId)?.photo} onPhotoLoad={keepAtBottom} onSave={chat.setSaved} />
           ))}
         </ol>
 
@@ -309,7 +332,7 @@ function Attached({ file: f, inWindow, onPhotoLoad }: { file: ChatFile; inWindow
   )
 }
 
-function Message({ message: m, mine, inWindow, stays, photo, onPhotoLoad }: { message: ChatMessage; mine: boolean; inWindow?: boolean; stays?: TripStays; photo?: string | null; onPhotoLoad?: () => void }) {
+function Message({ message: m, mine, inWindow, stays, photo, onPhotoLoad, onSave }: { message: ChatMessage; mine: boolean; inWindow?: boolean; stays?: TripStays; photo?: string | null; onPhotoLoad?: () => void; onSave: (id: string, saved: boolean) => void }) {
   // From the server itself, e.g. "Group created" or "Mia left the group".
   if (m.system) {
     return (
@@ -319,7 +342,25 @@ function Message({ message: m, mine, inWindow, stays, photo, onPhotoLoad }: { me
 
   // wrap-anywhere also breaks a long word or link without spaces, which break-words leaves sticking out of the bubble
   const text = cn('max-w-full wrap-anywhere whitespace-pre-wrap px-3 py-2.5 leading-snug', inWindow ? 'text-sm' : 'text-base')
-  const meta = <span className="text-xs font-bold text-muted">{mine ? 'You' : m.username} · {m.time}</span>
+  const id = m._id
+  // The bookmark puts the message in Saved, or takes it out again
+  const meta = (
+    <span className="flex items-center gap-1 text-xs font-bold text-muted">
+      {mine ? 'You' : m.username} · {m.time}
+      {id && (
+        <button
+          type="button"
+          onClick={() => onSave(id, !m.saved)}
+          aria-pressed={!!m.saved}
+          aria-label={m.saved ? 'Remove from Saved' : 'Save this message'}
+          title={m.saved ? `Saved by ${m.saved.username}` : 'Save'}
+          className={cn('-my-1.5 flex size-7 items-center justify-center rounded-full hover:bg-line', m.saved ? 'text-sommet' : 'text-faint hover:text-roche')}
+        >
+          <BookmarkIcon filled={!!m.saved} />
+        </button>
+      )}
+    </span>
+  )
   const card = m.preview && <LinkCard preview={m.preview} stays={stays} inWindow={inWindow} />
   const file = m.file && <Attached file={m.file} inWindow={inWindow} onPhotoLoad={onPhotoLoad} />
 
@@ -350,4 +391,65 @@ function Message({ message: m, mine, inWindow, stays, photo, onPhotoLoad }: { me
       </div>
     </li>
   )
+}
+
+// The Saved tab: messages anyone in the trip saved, newest saved first. A link or file opens in a new tab;
+// the cross takes it out of Saved for everyone.
+function SavedList({ chat, mineId, inWindow }: { chat: TripChat; mineId?: string; inWindow?: boolean }) {
+  const bg = inWindow ? 'bg-chat' : 'bg-canvas'
+  if (chat.saved.length === 0) {
+    return (
+      <div className={cn('flex flex-1 flex-col items-center justify-center gap-1 px-8 text-center', bg)}>
+        <span className="mb-2 flex size-11 items-center justify-center rounded-full bg-white text-subtle"><BookmarkIcon /></span>
+        <strong className="text-roche">Nothing saved yet</strong>
+        <span className="text-sm text-muted">Tap the bookmark on a message to keep a link or file here.</span>
+      </div>
+    )
+  }
+  return (
+    <ul aria-label="Saved" className={cn('flex flex-1 flex-col gap-2 overflow-y-auto p-4', bg)}>
+      {chat.saved.map(m => <SavedItem key={m._id} message={m} mineId={mineId} inWindow={inWindow} onRemove={() => { if (m._id) chat.setSaved(m._id, false) }} />)}
+    </ul>
+  )
+}
+
+function SavedItem({ message: m, mineId, inWindow, onRemove }: { message: ChatMessage; mineId?: string; inWindow?: boolean; onRemove: () => void }) {
+  const f = m.file
+  const isPhoto = !!f?.type.startsWith('image/')
+  const link = m.preview?.url ?? m.text.match(LINK)?.[0]
+  const href = f ? fileSrc(f.url) : link
+  // The words around the link, e.g. "download this app", which say why it was sent
+  const words = link ? m.text.replace(link, '').trim() : m.text
+  const title = f ? f.name : link ? (m.preview?.title ?? hostOf(link)) : null
+  const who = (id?: string, name?: string) => (id && id === mineId ? 'You' : name)
+  const meta = `${who(m.userId, m.username)} · saved by ${who(m.saved?.userId, m.saved?.username)}`
+
+  const body = (
+    <>
+      {f && isPhoto
+        ? <img src={fileSrc(f.url)} alt="" loading="lazy" className="size-11 shrink-0 rounded-[10px] bg-line object-cover" />
+        : <span className="flex size-11 shrink-0 items-center justify-center rounded-[10px] bg-canvas text-subtle">{f ? <FileIcon /> : link ? <LinkIcon /> : <BookmarkIcon />}</span>}
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        {title && <span className="truncate text-sm font-bold text-roche">{title}</span>}
+        {words && <span className={cn('line-clamp-2 text-sm wrap-anywhere', title ? 'text-muted' : 'text-roche')}>{words}</span>}
+        <span className="text-xs text-muted">{meta}</span>
+      </span>
+    </>
+  )
+
+  return (
+    <li className={cn('flex items-center gap-1 rounded-xl bg-white pr-1', inWindow ? 'border border-line' : 'shadow-card')}>
+      {href
+        ? <a href={href} target="_blank" rel="noopener noreferrer" download={f && !isPhoto ? f.name : undefined} className="flex min-w-0 flex-1 items-center gap-3 rounded-l-xl p-2.5 hover:bg-canvas">{body}</a>
+        : <div className="flex min-w-0 flex-1 items-center gap-3 p-2.5">{body}</div>}
+      <button type="button" onClick={onRemove} aria-label={`Remove ${title ?? 'this message'} from Saved`} className="flex size-9 shrink-0 items-center justify-center rounded-full text-muted hover:bg-canvas hover:text-roche">
+        <CloseIcon />
+      </button>
+    </li>
+  )
+}
+
+// "maps.me" for https://www.maps.me/download
+function hostOf(url: string) {
+  try { return new URL(url).hostname.replace(/^www\./, '') } catch { return url }
 }

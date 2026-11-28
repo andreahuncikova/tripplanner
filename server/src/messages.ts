@@ -12,8 +12,10 @@ const HISTORY = 60;
 function toChat(m: {
   _id?: unknown; userId?: unknown; username?: string | null; color?: string | null; text?: string | null; time?: string | null;
   system?: boolean | null; preview?: unknown; file?: { url?: string | null; type?: string | null; name?: string | null; size?: number | null } | null;
+  saved?: { userId?: unknown; username?: string | null; at?: Date | null } | null;
 }): ChatMessage {
   const f = m.file;
+  const sv = m.saved;
   return {
     ...(m._id != null && { _id: String(m._id) }),
     ...(m.userId != null && { userId: String(m.userId) }),
@@ -24,6 +26,7 @@ function toChat(m: {
     ...(m.system && { system: true }),
     ...(m.preview != null && { preview: m.preview as LinkPreview }),
     ...(f?.url && { file: { url: f.url, type: f.type as ChatFile['type'], name: f.name ?? 'file', size: f.size ?? 0 } }),
+    ...(sv?.at && { saved: { userId: String(sv.userId), username: sv.username ?? '', at: sv.at.toISOString() } }),
   };
 }
 
@@ -50,9 +53,26 @@ async function lastMessages(groupId: GroupId, limit = HISTORY) {
   return list.reverse().map(toChat);
 }
 
+// How many saved messages a trip shows; more than this is no longer a short list to look things up in
+const SAVED_MAX = 100;
+
+// The trip's Saved list, newest saved first
+async function savedMessages(groupId: GroupId) {
+  const list = await Message.find({ groupId, saved: { $exists: true } }).sort({ 'saved.at': -1 }).limit(SAVED_MAX).lean();
+  return list.map(toChat);
+}
+
+// Saves a message of this trip to the Saved list (by: who did it), or takes it out (by null).
+// Messages from the server itself are not saved. Returns the message as it is now, or null when there is none.
+async function setSaved(groupId: GroupId, messageId: string, by: { userId: string; username: string } | null) {
+  const change = by ? { $set: { saved: { ...by, at: new Date() } } } : { $unset: { saved: 1 } };
+  const m = await Message.findOneAndUpdate({ _id: messageId, groupId, system: { $ne: true } }, change, { new: true }).lean();
+  return m ? toChat(m) : null;
+}
+
 // Called when a trip is deleted, so its messages do not stay behind
 async function deleteMessages(groupId: GroupId) {
   await Message.deleteMany({ groupId });
 }
 
-export { addMessage, addSystemMessage, lastMessages, deleteMessages, setPreview, toChat };
+export { addMessage, addSystemMessage, lastMessages, savedMessages, setSaved, deleteMessages, setPreview, toChat };

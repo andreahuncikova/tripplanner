@@ -10,6 +10,8 @@ const TYPING_SEND_MS = 2000
 
 export interface TripChat {
   messages: ChatMessage[]
+  // The chat's Saved list, newest saved first. It can hold messages older than the ones loaded above.
+  saved: ChatMessage[]
   // Everyone with the trip open right now, you included.
   online: OnlineUser[]
   // Names of the others who are typing right now.
@@ -24,6 +26,8 @@ export interface TripChat {
   send: (text: string, fileId?: string) => boolean
   // Call on every change in the message field; it only sends now and then.
   notifyTyping: () => void
+  // Put a message in Saved, or take it out (any member may)
+  setSaved: (messageId: string, saved: boolean) => void
 }
 
 // The chat of the trip that useJoinTrip() opened. Kept in TripLayout, so the messages stay
@@ -32,6 +36,7 @@ export function useTripChat(code: string): TripChat {
   const { socket } = useSocket()
   const { user } = useAuth()
   const [messages, setMessages] = useState<ChatMessage[]>([])
+  const [saved, setSavedList] = useState<ChatMessage[]>([])
   const [online, setOnline] = useState<OnlineUser[]>([])
   const [typing, setTyping] = useState<string[]>([])
   const [ready, setReady] = useState(false)
@@ -45,6 +50,7 @@ export function useTripChat(code: string): TripChat {
 
     // Nothing from the previous trip may show while this one loads.
     setMessages([])
+    setSavedList([])
     setOnline([])
     setTyping([])
     setReady(false)
@@ -56,14 +62,25 @@ export function useTripChat(code: string): TripChat {
     }
 
     // Also after a reconnect: the last 60 messages replace what we had, so none is missing or shown twice.
-    const onJoined = (data: { messages: ChatMessage[]; online: OnlineUser[] }) => {
+    const onJoined = (data: { messages: ChatMessage[]; saved: ChatMessage[]; online: OnlineUser[] }) => {
       setMessages(data.messages)
+      setSavedList(data.saved)
       setOnline(data.online)
       setReady(true)
     }
     // The card for a link arrives a moment after its message
     const onPreview = ({ id, preview }: { id: string; preview: LinkPreview }) => {
       setMessages(list => list.map(m => (m._id === id ? { ...m, preview } : m)))
+      setSavedList(list => list.map(m => (m._id === id ? { ...m, preview } : m)))
+    }
+    // Saved or taken out of Saved, by anyone in the trip: the message changes in the chat,
+    // and goes to the top of Saved or leaves it
+    const onSaved = (msg: ChatMessage) => {
+      setMessages(list => list.map(m => (m._id === msg._id ? msg : m)))
+      setSavedList(list => {
+        const rest = list.filter(m => m._id !== msg._id)
+        return msg.saved ? [msg, ...rest] : rest
+      })
     }
     const onDisconnect = () => setReady(false)
     const onMsg = (msg: ChatMessage) => {
@@ -85,7 +102,9 @@ export function useTripChat(code: string): TripChat {
     socket.on('typing', onTyping)
     socket.on('disconnect', onDisconnect)
     socket.on('msg:preview', onPreview)
+    socket.on('msg:saved', onSaved)
     return () => {
+      socket.off('msg:saved', onSaved)
       socket.off('disconnect', onDisconnect)
       socket.off('msg:preview', onPreview)
       socket.off('joined', onJoined)
@@ -113,5 +132,9 @@ export function useTripChat(code: string): TripChat {
     socket.emit('typing')
   }, [socket])
 
-  return { messages, online, typing, ready, code, send, notifyTyping }
+  const setSaved = useCallback((messageId: string, on: boolean) => {
+    socket?.emit('msg:save', { id: messageId, saved: on })
+  }, [socket])
+
+  return { messages, saved, online, typing, ready, code, send, notifyTyping, setSaved }
 }
