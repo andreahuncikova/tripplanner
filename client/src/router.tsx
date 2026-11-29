@@ -10,6 +10,7 @@ import NewTrip from './pages/NewTrip'
 import NotFound from './pages/NotFound'
 import Profile from './pages/Profile'
 import ConfirmEmail from './pages/ConfirmEmail'
+import ResetPassword from './pages/ResetPassword'
 import UiGallery from './pages/UiGallery'
 import TripLayout from './pages/trip/TripLayout'
 import TripSettings from './pages/trip/TripSettings'
@@ -25,6 +26,8 @@ export const router = createBrowserRouter([
       { path: 'login', element: <Login /> },
       // The link in the e-mail that confirms a new address; works without logging in
       { path: 'confirm-email', element: <ConfirmEmail /> },
+      // The link in the "Forgot password?" e-mail; works without logging in
+      { path: 'reset-password', element: <ResetPassword /> },
       // Overview of the UI components, for checking them against the mockups.
       { path: 'ui',    element: <UiGallery /> },
       {

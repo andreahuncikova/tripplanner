@@ -8,7 +8,7 @@ import { JWT_SECRET, JWT_EXPIRES, COLORS, CLIENT_URLS } from '../config';
 import { deleteFile, fileUrl, findFile } from '../files';
 import { sendMail } from '../mailer';
 import { authMiddleware, AuthRequest } from '../middleware/auth';
-import { checkEmailChange, checkLogin, checkPasswordChange, checkProfile, checkRegister } from '../validation';
+import { checkEmailChange, checkForgotPassword, checkLogin, checkPasswordChange, checkPasswordReset, checkProfile, checkRegister } from '../validation';
 
 const router = Router();
 
@@ -229,6 +229,81 @@ router.post('/email/confirm', authLimiter, async (req, res) => {
     if ((e as { code?: number }).code === 11000)
       return res.status(409).json({ error: 'Someone has started using this e-mail in the meantime' });
     console.error('[email:confirm]', (e as Error).message);
+    res.status(500).json({ error: 'Server error — please try again' });
+  }
+});
+
+// How long the link that sets a new password works. Shorter than the e-mail link, because it opens the whole account.
+const RESET_LINK_MINUTES = 60;
+
+// Every "Forgot password?" request sends an e-mail, so it is counted even when it works:
+// at most 5 in 15 minutes from one IP address, so nobody can fill someone's inbox.
+const forgotLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: Number(process.env.AUTH_RATE_LIMIT) || 5,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: 'Too many attempts — please try again in 15 minutes' },
+});
+
+// POST /api/auth/forgot — { email }. Sends a link to choose a new password.
+// The answer is the same whether the e-mail has an account or not, so nobody can find out who uses TripPlanner.
+// Only when the e-mail could not be sent does the user hear it, so they do not wait for nothing.
+router.post('/forgot', forgotLimiter, async (req, res) => {
+  try {
+    const input = checkForgotPassword(req.body);
+    if (!input.ok) return res.status(400).json({ error: input.error });
+    const user = await User.findOne({ email: input.value });
+    if (!user) return res.json({ ok: true });
+
+    const token = crypto.randomBytes(32).toString('hex');
+    user.set('resetTokenHash', hashToken(token));
+    user.set('resetTokenExpires', new Date(Date.now() + RESET_LINK_MINUTES * 60_000));
+    await user.save();
+
+    const link = `${CLIENT_URLS[0]}/reset-password?token=${token}`;
+    try {
+      await sendMail({
+        to: user.email,
+        subject: 'Choose a new password for TripPlanner',
+        text: `Hi ${user.username},\n\nsomeone, hopefully you, asked to choose a new password for your TripPlanner account. `
+          + `Open the link below to do it.\n\nThe link works for ${RESET_LINK_MINUTES} minutes and only once. `
+          + `If you did not ask for this, you can ignore this e-mail; your password stays the same.`,
+        button: { label: 'Choose a new password', url: link },
+      });
+    } catch (e) {
+      console.error('[forgot:send]', (e as Error).message);
+      user.set('resetTokenHash', null);
+      user.set('resetTokenExpires', null);
+      await user.save();
+      return res.status(502).json({ error: 'We could not send the e-mail — please try again later' });
+    }
+    // Only for the end-to-end tests, which cannot read e-mails (EMAIL_DEV_LINKS is never set on Render)
+    res.json({ ok: true, ...(process.env.EMAIL_DEV_LINKS === '1' ? { devLink: link } : {}) });
+  } catch (e) {
+    console.error('[forgot]', (e as Error).message);
+    res.status(500).json({ error: 'Server error — please try again' });
+  }
+});
+
+// POST /api/auth/reset — { token, password } from the page the link opens. Needs no log-in.
+// Like a password change, the token version goes up, so every device that was logged in is logged out;
+// the answer logs this device in with the new password.
+router.post('/reset', authLimiter, async (req, res) => {
+  try {
+    const input = checkPasswordReset(req.body);
+    if (!input.ok) return res.status(400).json({ error: input.error });
+    const user = await User.findOne({ resetTokenHash: hashToken(input.value.token), resetTokenExpires: { $gt: new Date() } });
+    if (!user) return res.status(400).json({ error: 'This link does not work any more. Ask for a new one.' });
+
+    user.password = input.value.password;   // hashed by the pre-save hook in models/User.ts
+    user.tokenVersion += 1;
+    user.set('resetTokenHash', null);
+    user.set('resetTokenExpires', null);
+    await user.save();
+    res.json({ token: issueToken(user), user: user.toSafe() });
+  } catch (e) {
+    console.error('[reset]', (e as Error).message);
     res.status(500).json({ error: 'Server error — please try again' });
   }
 });

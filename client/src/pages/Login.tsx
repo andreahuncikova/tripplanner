@@ -1,13 +1,15 @@
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
+import { api } from '../lib/api'
 import { Logo } from '../components/layout/icons'
 import { Button, Input, Tabs } from '../components/ui'
 
 // Same rule as the server (server/src/validation.ts)
 const PASSWORD_MIN = 8
 
-type Mode = 'login' | 'signup'
+// forgot: "Forgot password?", which sends a link to choose a new one (POST /api/auth/forgot)
+type Mode = 'login' | 'signup' | 'forgot'
 
 const PHOTO_ALT = 'A city skyline across the water at sunset'
 
@@ -18,8 +20,12 @@ export default function Login() {
   const navigate = useNavigate()
   const location = useLocation()
   const [params, setParams] = useSearchParams()
-  const mode: Mode = params.get('mode') === 'signup' ? 'signup' : 'login'
+  const mode: Mode = params.get('mode') === 'signup' ? 'signup' : params.get('mode') === 'forgot' ? 'forgot' : 'login'
   const [password, setPassword] = useState('')
+  // Kept when switching to "Forgot password?", so the e-mail does not have to be typed again
+  const [email, setEmail] = useState('')
+  // The address the link was sent to, after "Send me a link"
+  const [sentTo, setSentTo] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -29,17 +35,23 @@ export default function Login() {
 
   function switchMode(m: Mode) {
     setError('')
+    setSentTo('')
     // Keep location.state, so the user still comes back to the page they wanted
-    setParams(m === 'signup' ? { mode: 'signup' } : {}, { replace: true, state: location.state })
+    setParams(m === 'login' ? {} : { mode: m }, { replace: true, state: location.state })
   }
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const form = new FormData(e.currentTarget)
-    const email = String(form.get('email'))
     setError('')
     setBusy(true)
     try {
+      if (mode === 'forgot') {
+        await api('/api/auth/forgot', { method: 'POST', body: JSON.stringify({ email }) })
+        setSentTo(email)
+        setBusy(false)
+        return
+      }
       if (mode === 'login') await login(email, password)
       else await register(String(form.get('username')), email, password)
       navigate(next, { replace: true })
@@ -77,23 +89,27 @@ export default function Login() {
         {/* Starts at the same height on both tabs, so the heading and tabs do not move when the sign-up form adds a field */}
         <div className="mx-auto flex w-full max-w-[420px] flex-col gap-[18px] lg:gap-5 lg:pt-[max(1.5rem,7vh)] lg:pb-4">
           <h1 className="font-display text-heading font-extrabold tracking-[-0.02em] lg:text-[36px] lg:tracking-[-0.03em]">
-            {mode === 'login' ? 'Welcome back' : 'Create your account'}
+            {mode === 'login' ? 'Welcome back' : mode === 'signup' ? 'Create your account' : 'Forgot your password?'}
           </h1>
 
-          <Tabs
-            label="Log in or sign up"
-            value={mode}
-            onChange={switchMode}
-            items={[{ value: 'login', label: 'Log in' }, { value: 'signup', label: 'Sign up' }]}
-          />
+          {mode === 'forgot' ? (
+            <p className="text-muted">We send you a link to choose a new one.</p>
+          ) : (
+            <Tabs
+              label="Log in or sign up"
+              value={mode}
+              onChange={switchMode}
+              items={[{ value: 'login', label: 'Log in' }, { value: 'signup', label: 'Sign up' }]}
+            />
+          )}
 
           {/* key: a fresh form for each mode, so the browser offers the right saved passwords */}
           <form key={mode} onSubmit={onSubmit} className="flex flex-col gap-[18px] lg:gap-4">
             {mode === 'signup' && (
               <Input label="Your name" name="username" autoComplete="name" maxLength={30} required />
             )}
-            <Input label="Email" name="email" type="email" autoComplete="email" required />
-            <Input
+            <Input label="Email" name="email" type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} />
+            {mode !== 'forgot' && <Input
               label="Password"
               name="password"
               type="password"
@@ -104,7 +120,18 @@ export default function Login() {
               onChange={e => setPassword(e.target.value)}
               hint={mode === 'signup' ? `${longEnough ? '✓ ' : ''}At least ${PASSWORD_MIN} characters` : undefined}
               hintTone={longEnough ? 'success' : 'muted'}
-            />
+            />}
+            {mode === 'login' && (
+              <button type="button" onClick={() => switchMode('forgot')} className="-mt-2 self-end text-sm font-bold text-sommet hover:text-sommet-dark">
+                Forgot password?
+              </button>
+            )}
+            {sentTo && (
+              // The same answer whether the e-mail has an account or not (routes/auth.ts)
+              <p role="status" className="rounded-md bg-ciel-light px-4 py-3 text-sm text-sommet">
+                If <strong>{sentTo}</strong> has an account, we sent a link to it. It works for one hour.
+              </p>
+            )}
 
             {error && (
               <p role="alert" className="rounded-md bg-danger-light px-4 py-3 text-sm font-semibold text-danger">{error}</p>
@@ -112,12 +139,16 @@ export default function Login() {
 
             {/* Large on phones as in the mockup; one size smaller on desktop, where the form sits in a shorter window. */}
             <Button type="submit" size="lg" pill fullWidth disabled={busy} className="mt-1 lg:min-h-12 lg:text-base">
-              {mode === 'login' ? (busy ? 'Logging in…' : 'Log in') : (busy ? 'Creating account…' : 'Create account')}
+              {mode === 'login' ? (busy ? 'Logging in…' : 'Log in')
+                : mode === 'signup' ? (busy ? 'Creating account…' : 'Create account')
+                : busy ? 'Sending…' : sentTo ? 'Send it again' : 'Send me a link'}
             </Button>
           </form>
 
           <p className="text-center text-sm text-muted">
-            {mode === 'login' ? (
+            {mode === 'forgot' ? (
+              <>Remember it again? <SwitchLink onClick={() => switchMode('login')}>Back to log in</SwitchLink></>
+            ) : mode === 'login' ? (
               <>New here? <SwitchLink onClick={() => switchMode('signup')}>Create an account</SwitchLink> — you only need a name, email and password.</>
             ) : (
               <>Already have an account? <SwitchLink onClick={() => switchMode('login')}>Log in</SwitchLink></>

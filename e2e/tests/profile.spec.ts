@@ -156,3 +156,45 @@ test('a MobilePay number is saved in the profile and the trips know it', async (
   await page.getByRole('dialog', { name: 'MobilePay' }).getByRole('button', { name: 'Remove the number' }).click()
   await expect(payments.getByRole('button', { name: /^Change the mobilepay/ })).toContainText('Not added')
 })
+
+test('a forgotten password is changed with the link from the e-mail', async ({ page }) => {
+  const email = await signUp(page, 'Ida')
+  await page.getByRole('button', { name: 'Log out' }).first().click()
+  await page.goto('/login')
+  await page.getByLabel('Email').fill(email)
+  await page.getByRole('button', { name: 'Forgot password?' }).click()
+  await expect(page.getByRole('heading', { name: 'Forgot your password?' })).toBeVisible()
+  // The e-mail from the log-in form is kept
+  await expect(page.getByLabel('Email')).toHaveValue(email)
+
+  // The tests cannot read e-mails: their server also puts the link in the answer (EMAIL_DEV_LINKS)
+  const answer = page.waitForResponse(r => r.url().endsWith('/api/auth/forgot'))
+  await page.getByRole('button', { name: 'Send me a link' }).click()
+  const { devLink } = await (await answer).json()
+  await expect(page.getByRole('status').filter({ hasText: 'we sent a link to it' })).toContainText(email)
+
+  // An e-mail without an account gets the same answer, so nobody can find out who has an account
+  await page.getByLabel('Email').fill(newEmail())
+  const none = page.waitForResponse(r => r.url().endsWith('/api/auth/forgot'))
+  await page.getByRole('button', { name: 'Send it again' }).click()
+  expect(await (await none).json()).toEqual({ ok: true })
+
+  await page.goto(new URL(devLink).pathname + new URL(devLink).search)
+  await expect(page.getByRole('button', { name: 'Save and log in' })).toBeDisabled()
+  await page.getByLabel('New password').fill('password2')
+  await page.getByRole('button', { name: 'Save and log in' }).click()
+  await expect(page).toHaveURL(/\/dashboard$/)
+
+  // The link works only once
+  await page.goto(new URL(devLink).pathname + new URL(devLink).search)
+  await page.getByLabel('New password').fill('password3')
+  await page.getByRole('button', { name: 'Save and log in' }).click()
+  await expect(page.getByRole('alert')).toContainText('This link does not work any more')
+
+  // The old password no longer works, the new one does
+  await page.evaluate(() => localStorage.removeItem('tp_token'))
+  await logIn(page, email, 'password1')
+  await expect(page.getByRole('alert')).toBeVisible()
+  await logIn(page, email, 'password2')
+  await expect(page).toHaveURL(/\/dashboard$/)
+})

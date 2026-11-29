@@ -123,6 +123,23 @@ export function checkEmailChange(body: unknown, current: string): Result<{ email
   return { ok: true, value: { email, password } };
 }
 
+// "Forgot password?": the e-mail the link is sent to
+export function checkForgotPassword(body: unknown): Result<string> {
+  const email = normalizeEmail((body as Record<string, unknown> | null)?.email);
+  if (!email) return { ok: false, error: 'Please enter your e-mail' };
+  if (!looksLikeEmail(email)) return { ok: false, error: 'Please enter a valid email address' };
+  return { ok: true, value: email };
+}
+
+// The page the link opens: the token from the link (64 hex characters) and the new password
+export function checkPasswordReset(body: unknown): Result<{ token: string; password: string }> {
+  const b = (body ?? {}) as Record<string, unknown>;
+  const token = text(b.token), password = text(b.password);
+  if (!/^[a-f0-9]{64}$/.test(token)) return { ok: false, error: 'This link does not work any more. Ask for a new one.' };
+  if (password.length < PASSWORD_MIN) return { ok: false, error: `Password must be at least ${PASSWORD_MIN} characters` };
+  return { ok: true, value: { token, password } };
+}
+
 export function checkLogin(body: unknown): Result<{ email: string; password: string }> {
   const b = (body ?? {}) as Record<string, unknown>;
   const email = normalizeEmail(b.email);

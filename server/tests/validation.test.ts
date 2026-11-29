@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { checkActivity, checkAreaName, checkEmailChange, checkProfile, checkStayDetails, checkStayNights, paypalMeName, checkPayment, mobilePayNumber, checkTransport } from '../src/validation';
+import { checkActivity, checkAreaName, checkEmailChange, checkProfile, checkStayDetails, checkStayNights, paypalMeName, checkPayment, mobilePayNumber, checkTransport, checkForgotPassword, checkPasswordReset } from '../src/validation';
 import { MESSAGE_MAX, checkLogin, checkMessage, checkConfirmDates, checkDestinationName, checkNewTrip, checkPasswordChange, checkTripChanges, checkTripLength, cleanUnavailableDays, checkRegister, normalizeInviteCode } from '../src/validation';
 
 const valid = { email: 'mia@example.com', password: 'password1', username: 'Mia Novak' };
@@ -446,5 +446,21 @@ describe('checkTransport', () => {
     expect(checkTransport({ ...base, price: { amount: 0, currency: 'EUR' } }, trip, 'EUR').ok).toBe(false);
     expect(checkTransport({ ...base, price: { amount: 'a lot', currency: 'EUR' } }, trip, 'EUR').ok).toBe(false);
     expect((r => r.ok && r.value.price)(checkTransport({ ...base, price: { amount: '', currency: 'EUR' } }, trip, 'EUR'))).toBeNull();
+  });
+});
+
+describe('checkForgotPassword and checkPasswordReset', () => {
+  it('takes the e-mail in lower case and refuses what is no e-mail', () => {
+    expect(checkForgotPassword({ email: ' Mia@Example.com ' })).toEqual({ ok: true, value: 'mia@example.com' });
+    expect(checkForgotPassword({ email: 'mia' }).ok).toBe(false);
+    expect(checkForgotPassword({ email: { $gt: '' } }).ok).toBe(false);
+  });
+
+  it('needs a token from a link and a password of at least 8 characters', () => {
+    const token = 'a'.repeat(64);
+    expect(checkPasswordReset({ token, password: 'password2' })).toEqual({ ok: true, value: { token, password: 'password2' } });
+    expect(checkPasswordReset({ token, password: 'short' }).ok).toBe(false);
+    expect(checkPasswordReset({ token: 'not-a-token', password: 'password2' })).toEqual({ ok: false, error: 'This link does not work any more. Ask for a new one.' });
+    expect(checkPasswordReset({ token: { $ne: '' }, password: 'password2' }).ok).toBe(false);
   });
 });

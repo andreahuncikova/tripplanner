@@ -18,6 +18,9 @@ export interface IUser {
   pendingEmail: string | null;
   emailTokenHash: string | null;
   emailTokenExpires: Date | null;
+  // "Forgot password?": a hash of the token in the link sent by e-mail, and when the link stops working
+  resetTokenHash: string | null;
+  resetTokenExpires: Date | null;
 }
 
 // The user data that is safe to send to the browser (no password)
@@ -55,6 +58,8 @@ const UserSchema = new Schema<IUser, UserModel, IUserMethods>({
   pendingEmail:      { type: String, default: null, lowercase: true, trim: true },
   emailTokenHash:    { type: String, default: null, select: false },
   emailTokenExpires: { type: Date,   default: null, select: false },
+  resetTokenHash:    { type: String, default: null, select: false },
+  resetTokenExpires: { type: Date,   default: null, select: false },
 });
 
 // Hash password before saving
