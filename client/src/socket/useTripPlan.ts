@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import type { ActivityInput, ActivityResult, ExpenseInput, ExpenseResult, PaymentResult, TripState } from '@shared/types'
+import type { ActivityInput, ActivityResult, ExpenseInput, ExpenseResult, PaymentResult, TransportInput, TransportResult, TripState } from '@shared/types'
 import { useAuth } from '../auth/useAuth'
 import { useSocket } from './useSocket'
 
@@ -32,6 +32,10 @@ export interface TripPlan {
   markPaid: (toUserId: string, amount: number) => Promise<string | null>
   confirmPayment: (id: string) => Promise<string | null>
   removePayment: (id: string) => Promise<string | null>
+  // Transport on the Stays tab; only who added it, or the organiser, changes or removes it
+  addTransport: (transport: TransportInput) => Promise<string | null>
+  editTransport: (id: string, transport: TransportInput) => Promise<string | null>
+  removeTransport: (id: string) => Promise<string | null>
 }
 
 // How long we wait for the server to save an expense
@@ -173,5 +177,26 @@ export function useTripPlan(code: string): TripPlan {
     }
   }, [socket])
 
-  return { state, setUnavailable, ...expenses, ...activities, ...payments, ...actions }
+  // Transport, answered the same way
+  const transports = useMemo(() => {
+    const done = (resolve: (r: string | null) => void) => (err: Error | null, result: TransportResult) =>
+      resolve(err ? 'The server did not answer — please try again' : 'error' in result ? result.error : null)
+    const offline = 'You are offline — please try again'
+    return {
+      addTransport: (transport: TransportInput) => new Promise<string | null>(resolve => {
+        if (!socket?.connected) return resolve(offline)
+        socket.timeout(SAVE_TIMEOUT_MS).emit('transport:add', transport, done(resolve))
+      }),
+      editTransport: (id: string, transport: TransportInput) => new Promise<string | null>(resolve => {
+        if (!socket?.connected) return resolve(offline)
+        socket.timeout(SAVE_TIMEOUT_MS).emit('transport:edit', { ...transport, id }, done(resolve))
+      }),
+      removeTransport: (id: string) => new Promise<string | null>(resolve => {
+        if (!socket?.connected) return resolve(offline)
+        socket.timeout(SAVE_TIMEOUT_MS).emit('transport:remove', id, done(resolve))
+      }),
+    }
+  }, [socket])
+
+  return { state, setUnavailable, ...expenses, ...activities, ...payments, ...transports, ...actions }
 }

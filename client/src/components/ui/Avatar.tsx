@@ -6,7 +6,7 @@ const sizes = {
   sm: 'size-7 text-2xs',
   md: 'size-9 text-sm',
   lg: 'size-11 text-base',
-  xl: 'size-24 text-4xl',
+  xl: 'size-16 text-2xl',
 }
 
 export interface AvatarProps {

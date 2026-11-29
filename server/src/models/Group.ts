@@ -30,6 +30,19 @@ const ActivitySchema = new Schema({
   createdAt: { type: Date, default: Date.now },
 });
 
+// How the group travels on a day of the trip (the Transport list on the Stays tab, shown in the Itinerary)
+const TransportSchema = new Schema({
+  kind: { type: String, enum: ['flight', 'train', 'bus', 'car'] as const, required: true },
+  from: String, to: String,
+  date: String,                       // "YYYY-MM-DD"
+  time: { type: String, default: null },
+  link: { type: String, default: null },
+  price: { type: { amount: Number, currency: String }, default: null, _id: false },
+  expenseId: { type: Schema.Types.ObjectId, default: null },  // made with "Add to budget"
+  userId: Schema.Types.ObjectId,
+  createdAt: { type: Date, default: Date.now },
+});
+
 // Names and colours of the payer and the others come from the members list on the client
 // One person's part of an expense split by exact amounts
 const ShareSchema = new Schema({ userId: Schema.Types.ObjectId, amount: Number }, { _id: false });
@@ -103,6 +116,7 @@ const GroupSchema = new Schema({
   finalDate:         { type: String,           default: null },
   finalDateLabel:    { type: String,           default: null },
   activities:        { type: [ActivitySchema], default: [] },
+  transports:        { type: [TransportSchema], default: [] },
   expenses:          { type: [ExpenseSchema],  default: [] },
   payments:          { type: [PaymentSchema],  default: [] },
   // Parts of the destination for the Stays tab, e.g. Ubud and Uluwatu. The stays themselves are in models/Stay.ts.

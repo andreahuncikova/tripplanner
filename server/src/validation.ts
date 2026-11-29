@@ -362,6 +362,54 @@ export function checkActivity(body: unknown, trip: { start: string; end: string 
   return { ok: true, value: { text: activity, calDate, calTime: calDate ? calTime : null, place: place || null, note: note || null } };
 }
 
+// ── Transport ─────────────────────────────────────────
+// A flight, train, bus or car ride from the Transport form on the Stays tab. The day must be a day of the trip,
+// so it shows in the Itinerary; the time, the link and the price are optional. The link must be a web address,
+// because it is opened as a link (a "javascript:" address would run code).
+const TRANSPORT_KINDS = ['flight', 'train', 'bus', 'car'] as const;
+const TRANSPORT_PLACE_MAX = 60;
+const LINK_MAX = 500;
+export interface CheckedTransport {
+  kind: typeof TRANSPORT_KINDS[number]; from: string; to: string; date: string; time: string | null; link: string | null;
+  price: { amount: number; currency: string } | null;
+}
+export function checkTransport(body: unknown, trip: { start: string; end: string }, groupCurrency: string): Result<CheckedTransport> {
+  const b = (body ?? {}) as Record<string, unknown>;
+  const one = (v: unknown) => text(v).trim().replace(/\s+/g, ' ');
+  const kind = TRANSPORT_KINDS.find(k => k === b.kind);
+  if (!kind) return { ok: false, error: 'Please choose flight, train, bus or car' };
+  const from = one(b.from), to = one(b.to);
+  if (!from || !to) return { ok: false, error: 'Please write where it goes from and to' };
+  if (from.length > TRANSPORT_PLACE_MAX || to.length > TRANSPORT_PLACE_MAX) return { ok: false, error: `A place can have at most ${TRANSPORT_PLACE_MAX} characters` };
+  const date = text(b.date).trim();
+  if (!isDay(date) || date < trip.start || date > trip.end) return { ok: false, error: 'Please choose a day of the trip' };
+  const time = text(b.time).trim() || null;
+  if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return { ok: false, error: 'Please choose a time' };
+
+  let link: string | null = text(b.link).trim() || null;
+  if (link) {
+    if (!/^https?:\/\//i.test(link)) link = `https://${link}`;
+    let url: URL | null = null;
+    try { url = new URL(link); } catch { /* not an address */ }
+    if (!url || !/^https?:$/.test(url.protocol) || !url.hostname.includes('.') || link.length > LINK_MAX) {
+      return { ok: false, error: 'Please paste the whole booking link, or leave it empty' };
+    }
+    link = url.href;
+  }
+
+  let price: CheckedTransport['price'] = null;
+  const p = b.price as Record<string, unknown> | null | undefined;
+  if (p && p.amount != null && p.amount !== '') {
+    const currency = (text(p.currency).trim() || groupCurrency).toUpperCase();
+    if (!/^[A-Z]{3}$/.test(currency)) return { ok: false, error: 'Please choose a currency' };
+    const factor = 10 ** decimals(currency);
+    const units = Math.round(Number(p.amount) * factor);
+    if (!Number.isFinite(units) || units <= 0 || units / factor > EXPENSE_MAX) return { ok: false, error: 'Please enter a price above zero, or leave it empty' };
+    price = { amount: units / factor, currency };
+  }
+  return { ok: true, value: { kind, from, to, date, time, link, price } };
+}
+
 // ── Expenses ──────────────────────────────────────────
 const EXPENSE_TEXT_MAX = 80;
 const EXPENSE_MAX = 1_000_000_000;   // a billion, enough for Indonesian rupiah or Vietnamese dong

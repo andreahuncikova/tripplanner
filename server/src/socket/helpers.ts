@@ -124,6 +124,8 @@ function serialize(g: IGroup, onlineList?: Session[]): TripState {
     finalDate:         g.finalDate,
     finalDateLabel:    g.finalDateLabel,
     activities:        g.activities,
+    // Trips from before transport existed have none
+    transports:        g.transports ?? [],
     expenses:          g.expenses,
     // Trips from before payments existed have none
     payments:          g.payments ?? [],

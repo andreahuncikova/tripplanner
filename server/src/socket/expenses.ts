@@ -27,8 +27,13 @@ export default function register(socket: AppSocket, { io, sessions, userId }: Ct
       const input = await check(g, data);
       if (!input.ok) return answer(ack, { error: input.error });
       g.expenses.push({ ...input.value, addedByUserId: userId });
+      // "Add to budget" on a transport: the transport remembers its expense, so it shows "In the budget"
+      const transport = typeof data?.transportId === 'string' ? g.transports.id(data.transportId) : null;
+      // (again, when the expense it had was deleted)
+      if (transport && !(transport.expenseId && g.expenses.id(transport.expenseId))) transport.expenseId = g.expenses.at(-1)!._id;
       await g.save();
-      io.to(s.code).emit('expense:new', toClient(g.expenses.at(-1)));
+      if (transport) await broadcastState(io, sessions, s.code);
+      else io.to(s.code).emit('expense:new', toClient(g.expenses.at(-1)));
       answer(ack, { ok: true });
     } catch (e) {
       console.error('[expense:add]', (e as Error).message);

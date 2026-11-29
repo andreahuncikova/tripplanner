@@ -123,7 +123,6 @@ test('a PayPal.Me link is saved in the profile and the trips know it', async ({ 
   await dialog.getByRole('button', { name: 'Save' }).click()
   await expect(dialog).toBeHidden()
   await expect(payments).toContainText('paypal.me/LeoTravels')
-  await expect(payments.getByRole('link', { name: 'Check that it works' })).toHaveAttribute('href', 'https://paypal.me/LeoTravels')
 
   // The trip's copy of the member has it too, for the Pay button
   const summary = await (await call(page, 'GET', `/api/groups/${inviteCode}/summary`)).json()

@@ -6,6 +6,7 @@ import registerDatevote from './datevote';
 import registerActivities from './activities';
 import registerExpenses from './expenses';
 import registerPayments from './payments';
+import registerTransport from './transport';
 import registerGroup from './group';
 import registerStays from './stays';
 import type { Ctx, IO, Sessions } from '../types';
@@ -32,6 +33,7 @@ export default function registerAllHandlers(io: IO, sessions: Sessions) {
     registerActivities(socket, ctx);     // add/edit/remove itinerary activities
     registerExpenses(socket, ctx);       // add/edit/remove shared expenses
     registerPayments(socket, ctx);       // settle up: mark paid, confirm, undo
+    registerTransport(socket, ctx);      // flights, trains, buses and cars on the Stays tab
     registerGroup(socket, ctx);          // leave/delete group
     registerStays(socket, ctx);          // stays tab: save links, like, areas
   });

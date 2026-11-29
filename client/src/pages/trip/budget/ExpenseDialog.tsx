@@ -13,8 +13,10 @@ type Mode = 'equal' | 'exact'
 // chosen members, or by exact amounts, which must add up to the whole before the expense can be saved.
 // The old app could only split equally. The server checks the same rules again (validation.ts).
 // With an expense it becomes "Edit expense", with a Delete button; only its author gets there.
+// `initial` fills in a new expense, e.g. from "Add to budget" on a transport, which it is then linked to
+export interface ExpenseDraft { description: string; amount?: number; currency?: string; transportId?: string }
 export default function ExpenseDialog({ open, onClose, expense, ...props }: {
-  open: boolean; onClose: () => void; expense?: Expense; plan: TripPlan; state: TripState; me: string; rates: Record<string, number>
+  open: boolean; onClose: () => void; expense?: Expense; initial?: ExpenseDraft; plan: TripPlan; state: TripState; me: string; rates: Record<string, number>
 }) {
   return (
     <Modal open={open} onClose={onClose} title={expense ? 'Edit expense' : 'Add expense'}>
@@ -24,15 +26,15 @@ export default function ExpenseDialog({ open, onClose, expense, ...props }: {
   )
 }
 
-function ExpenseForm({ plan, state, me, rates, expense, onDone }: {
-  plan: TripPlan; state: TripState; me: string; rates: Record<string, number>; expense?: Expense; onDone: () => void
+function ExpenseForm({ plan, state, me, rates, expense, initial, onDone }: {
+  plan: TripPlan; state: TripState; me: string; rates: Record<string, number>; expense?: Expense; initial?: ExpenseDraft; onDone: () => void
 }) {
   const toast = useToast()
   const { options } = useCurrencies()
   const currencyId = useId()
-  const [description, setDescription] = useState(expense?.description ?? '')
-  const [amountText, setAmountText] = useState(expense ? String(expense.amount) : '')
-  const [currency, setCurrency] = useState(expense?.currency ?? state.currency)
+  const [description, setDescription] = useState(expense?.description ?? initial?.description ?? '')
+  const [amountText, setAmountText] = useState(expense ? String(expense.amount) : initial?.amount ? String(initial.amount) : '')
+  const [currency, setCurrency] = useState(expense?.currency ?? initial?.currency ?? state.currency)
   const [payer, setPayer] = useState(expense?.paidByUserId ?? me)
   const [mode, setMode] = useState<Mode>(expense?.shares?.length ? 'exact' : 'equal')
   const [chosen, setChosen] = useState<string[]>(
@@ -65,7 +67,7 @@ function ExpenseForm({ plan, state, me, rates, expense, onDone }: {
     e.preventDefault()
     if (!ready) return
     const input: ExpenseInput = {
-      description, amount, currency, paidByUserId: payer,
+      description, amount, currency, paidByUserId: payer, ...(initial?.transportId && { transportId: initial.transportId }),
       splitAmongUserIds: mode === 'equal' ? chosen : [],
       ...(mode === 'exact' && {
         shares: state.members.map(m => ({ userId: m.userId, amount: parseAmount(exact[m.userId] || '0') || 0 })).filter(s => s.amount > 0),

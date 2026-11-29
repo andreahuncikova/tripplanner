@@ -13,8 +13,8 @@ export function PlanSection() {
   return <PlanView plan={plan} />
 }
 export function StaysSection() {
-  const { stays, trip } = useTripOutlet()
-  return <StaysView stays={stays} trip={trip} />
+  const { stays, trip, plan } = useTripOutlet()
+  return <StaysView stays={stays} trip={trip} plan={plan} />
 }
 export function ItinerarySection() {
   const { plan, stays } = useTripOutlet()

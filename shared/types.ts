@@ -120,6 +120,33 @@ export interface Activity {
   createdAt: string
 }
 
+// How the group travels: to the destination, between the areas, or home. Shown on its day in the Itinerary.
+export type TransportKind = 'flight' | 'train' | 'bus' | 'car'
+export interface Transport {
+  _id: string
+  kind: TransportKind
+  from: string                // "Copenhagen"
+  to: string                  // "Denpasar"
+  date: string                // a day of the trip, "YYYY-MM-DD"
+  time?: string | null        // when it leaves, "HH:MM"
+  link?: string | null        // the booking or the ticket
+  price?: { amount: number; currency: string } | null
+  // The expense made from it with "Add to budget", so it is not added twice
+  expenseId?: string | null
+  userId: string              // who added it (may change or remove it, like the organiser)
+  createdAt: string
+}
+export interface TransportInput {
+  kind: TransportKind
+  from: string
+  to: string
+  date: string
+  time?: string
+  link?: string
+  price?: { amount: number; currency: string } | null
+}
+export type TransportResult = { ok: true } | { error: string }
+
 export interface Expense {
   _id: string
   description: string
@@ -185,6 +212,7 @@ export interface TripState {
   finalDate: string | null
   finalDateLabel: string | null
   activities: Activity[]
+  transports: Transport[]
   expenses: Expense[]
   payments: Payment[]
   online: OnlineUser[]
@@ -214,6 +242,8 @@ export interface ExpenseInput {
   splitAmongUserIds: string[]
   // Split by exact amounts instead: they must add up to the amount
   shares?: ExpenseShare[]
+  // Set by "Add to budget" on a transport, which then shows that it is in the budget
+  transportId?: string
 }
 
 // The answer to adding or changing an expense
@@ -256,6 +286,11 @@ export interface ClientToServerEvents {
   'activity:add': (data: ActivityInput, ack: (result: ActivityResult) => void) => void
   'activity:edit': (data: ActivityInput & { id: string }, ack: (result: ActivityResult) => void) => void
   'activity:remove': (activityId: string, ack: (result: ActivityResult) => void) => void
+
+  // Transport on the Stays tab, answered like the activities
+  'transport:add': (data: TransportInput, ack: (result: TransportResult) => void) => void
+  'transport:edit': (data: TransportInput & { id: string }, ack: (result: TransportResult) => void) => void
+  'transport:remove': (transportId: string, ack: (result: TransportResult) => void) => void
 
   'expense:add': (data: ExpenseInput, ack: (result: ExpenseResult) => void) => void
   'expense:edit': (data: ExpenseInput & { id: string }, ack: (result: ExpenseResult) => void) => void

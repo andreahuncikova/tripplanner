@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import type { Activity, Member, Stay } from '@shared/types'
+import type { Activity, Member, Stay, Transport } from '@shared/types'
+import { TransportIcon, TransportOnDay } from '../TransportSection'
+import { byDate, route } from '../transportFormat'
 import { nightsCover, type DayRange } from '@shared/nights'
 import { useAuth } from '../../../auth/useAuth'
 import { Avatar, Button, Input, Modal } from '../../../components/ui'
@@ -38,6 +40,8 @@ export default function ItinerarySection({ plan, stays }: { plan: TripPlan; stay
     <ActivityCard activity={a} author={author(a)} canChange={canChange(a)} onEdit={() => setEditing(a)} />
   )
   const on = (d: string) => sortByTime(state.activities.filter(a => a.calDate === d))
+  // The flights, trains, buses and cars of a day, from the Stays tab; they come before the activities
+  const ridesOn = (d: string) => byDate((state.transports ?? []).filter(t => t.date === d))
 
   return (
     <section aria-labelledby="itinerary-title" className="flex w-full flex-col gap-6">
@@ -63,7 +67,7 @@ export default function ItinerarySection({ plan, stays }: { plan: TripPlan; stay
 
       <div className="flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-10 xl:grid-cols-[minmax(0,1fr)_26rem]">
         {trip ? (
-          <Calendar trip={trip} days={days} day={day!} cover={cover!} activitiesOn={on} onPick={setPicked} />
+          <Calendar trip={trip} days={days} day={day!} cover={cover!} activitiesOn={on} ridesOn={ridesOn} onPick={setPicked} />
         ) : (
           <div className="flex flex-col items-start gap-1.5 rounded-lg border border-dashed border-line-strong px-5 py-4.5">
             <p className="font-bold">The days appear once the trip has dates.</p>
@@ -81,6 +85,11 @@ export default function ItinerarySection({ plan, stays }: { plan: TripPlan; stay
                 <span className="shrink-0 text-sm font-semibold text-white/70">Day {days.indexOf(day!) + 1} of {days.length}</span>
               </div>
               <NightStay day={day!} trip={trip} stays={stays.stays} />
+              {ridesOn(day!).length > 0 && (
+                <ol aria-label={`Transport on ${dayLabel(day!)}`} className="flex flex-col gap-2">
+                  {ridesOn(day!).map(t => <li key={t._id}><TransportOnDay transport={t} /></li>)}
+                </ol>
+              )}
               <DayActivities day={day!} activities={on(day!)} canChange={canChange} author={author} onEdit={setEditing} />
               <button
                 type="button"
@@ -136,9 +145,9 @@ const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
 // The weeks of the trip, Monday to Sunday. Days before and after the trip are greyed out; each trip day is a button
 // with its activities (at most two, then "+ 2 more") and an amber dot when its night has no booked stay.
-function Calendar({ trip, days, day, cover, activitiesOn, onPick }: {
+function Calendar({ trip, days, day, cover, activitiesOn, ridesOn, onPick }: {
   trip: TripDays; days: string[]; day: string; cover: ReturnType<typeof nightsCover>
-  activitiesOn: (d: string) => Activity[]; onPick: (d: string) => void
+  activitiesOn: (d: string) => Activity[]; ridesOn: (d: string) => Transport[]; onPick: (d: string) => void
 }) {
   // From the Monday on or before the first day to the Sunday on or after the last
   const first = addDays(trip.start, -((fromKey(trip.start).getDay() + 6) % 7))
@@ -164,6 +173,7 @@ function Calendar({ trip, days, day, cover, activitiesOn, onPick }: {
           const noStay = d !== trip.end && !cover.nights.find(n => n.day === d)?.stayIds.length
           const active = d === day
           const list = activitiesOn(d)
+          const rides = ridesOn(d)
           const date = fromKey(d)
           return (
             <button
@@ -187,16 +197,22 @@ function Calendar({ trip, days, day, cover, activitiesOn, onPick }: {
               </span>
               {/* Phones: a dot for each activity. Bigger screens: the first two with their times. */}
               <span aria-hidden="true" className="flex gap-1 sm:hidden">
-                {list.slice(0, 4).map(a => <span key={a._id} className={cn('size-1.5 rounded-full', active ? 'bg-white' : 'bg-sommet')} />)}
+                {[...rides, ...list].slice(0, 4).map(a => <span key={a._id} className={cn('size-1.5 rounded-full', active ? 'bg-white' : 'bg-sommet')} />)}
               </span>
               <span aria-hidden="true" className="hidden w-full min-w-0 flex-col gap-1.5 sm:flex">
-                {list.slice(0, 2).map(a => (
+                {/* A ride first, with its icon, as "CPH → DPS" may be the whole day */}
+                {rides.slice(0, 1).map(t => (
+                  <span key={t._id} className={cn('flex min-w-0 items-center gap-1 text-xs font-bold [&_svg]:size-3.5 [&_svg]:shrink-0', active ? 'text-ciel' : 'text-sommet')}>
+                    <TransportIcon kind={t.kind} /><span className="truncate">{route(t)}</span>
+                  </span>
+                ))}
+                {list.slice(0, rides.length ? 1 : 2).map(a => (
                   <span key={a._id} className="flex min-w-0 flex-col leading-tight">
                     <span className={cn('truncate text-xs font-bold', active ? 'text-white' : 'text-roche')}>{a.text}</span>
                     {a.calTime && <span className={cn('text-2xs tabular-nums', active ? 'text-white/70' : 'text-muted')}>{a.calTime}</span>}
                   </span>
                 ))}
-                {list.length > 2 && <span className={cn('text-2xs font-bold underline', active ? 'text-ciel' : 'text-sommet')}>+ {list.length - 2} more</span>}
+                {rides.length + list.length > 2 && <span className={cn('text-2xs font-bold underline', active ? 'text-ciel' : 'text-sommet')}>+ {rides.length + list.length - 2} more</span>}
               </span>
             </button>
           )

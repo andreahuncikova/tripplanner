@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { checkActivity, checkAreaName, checkEmailChange, checkProfile, checkStayDetails, checkStayNights, paypalMeName, checkPayment, mobilePayNumber } from '../src/validation';
+import { checkActivity, checkAreaName, checkEmailChange, checkProfile, checkStayDetails, checkStayNights, paypalMeName, checkPayment, mobilePayNumber, checkTransport } from '../src/validation';
 import { MESSAGE_MAX, checkLogin, checkMessage, checkConfirmDates, checkDestinationName, checkNewTrip, checkPasswordChange, checkTripChanges, checkTripLength, cleanUnavailableDays, checkRegister, normalizeInviteCode } from '../src/validation';
 
 const valid = { email: 'mia@example.com', password: 'password1', username: 'Mia Novak' };
@@ -415,5 +415,36 @@ describe('mobilePayNumber', () => {
     expect(checkProfile({ mobilePay: '12345678' })).toEqual({ ok: true, value: { mobilePay: '+4512345678' } });
     expect(checkProfile({ mobilePay: '' })).toEqual({ ok: true, value: { mobilePay: null } });
     expect(checkProfile({ mobilePay: '123' }).ok).toBe(false);
+  });
+});
+
+describe('checkTransport', () => {
+  const trip = { start: '2027-03-10', end: '2027-03-17' };
+  const base = { kind: 'flight', from: ' Copenhagen ', to: 'Denpasar', date: '2027-03-10' };
+
+  it('accepts a ride on a day of the trip, with or without time, link and price', () => {
+    expect(checkTransport(base, trip, 'EUR')).toEqual({ ok: true, value: { kind: 'flight', from: 'Copenhagen', to: 'Denpasar', date: '2027-03-10', time: null, link: null, price: null } });
+    const full = checkTransport({ ...base, time: '10:25', link: 'www.norwegian.com/booking/ABC', price: { amount: 1240.555, currency: '' } }, trip, 'DKK');
+    expect(full).toMatchObject({ ok: true, value: { time: '10:25', link: 'https://www.norwegian.com/booking/ABC', price: { amount: 1240.56, currency: 'DKK' } } });
+  });
+
+  it('refuses a day outside the trip, a wrong kind, an empty place and a wrong time', () => {
+    expect(checkTransport({ ...base, date: '2027-03-18' }, trip, 'EUR')).toEqual({ ok: false, error: 'Please choose a day of the trip' });
+    expect(checkTransport({ ...base, date: '2027-02-30' }, trip, 'EUR').ok).toBe(false);
+    expect(checkTransport({ ...base, kind: 'rocket' }, trip, 'EUR').ok).toBe(false);
+    expect(checkTransport({ ...base, to: ' ' }, trip, 'EUR').ok).toBe(false);
+    expect(checkTransport({ ...base, time: '24:00' }, trip, 'EUR').ok).toBe(false);
+  });
+
+  it('only takes web addresses as the link, so a link cannot run code', () => {
+    for (const link of ['javascript:alert(1)', 'not a link', 'ftp://files.example.com/x']) {
+      expect(checkTransport({ ...base, link }, trip, 'EUR')).toEqual({ ok: false, error: 'Please paste the whole booking link, or leave it empty' });
+    }
+  });
+
+  it('refuses a price of zero or text, and leaves an empty price out', () => {
+    expect(checkTransport({ ...base, price: { amount: 0, currency: 'EUR' } }, trip, 'EUR').ok).toBe(false);
+    expect(checkTransport({ ...base, price: { amount: 'a lot', currency: 'EUR' } }, trip, 'EUR').ok).toBe(false);
+    expect((r => r.ok && r.value.price)(checkTransport({ ...base, price: { amount: '', currency: 'EUR' } }, trip, 'EUR'))).toBeNull();
   });
 });
