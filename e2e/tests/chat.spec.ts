@@ -118,7 +118,7 @@ test('new messages from others show as a red number on the chat button until the
   await expect(again).not.toHaveAccessibleName(/unread/)
 })
 
-test('older messages load when the chat is scrolled to the top', async ({ browser }) => {
+test('older messages load when the chat is scrolled to the top', async ({ browser }, info) => {
   const { mia, theo, code } = await tripWithTwo(browser)
   // 70 messages from Mia, sent with a plain socket so the test is quick; with the two system messages that is 72
   await mia.goto('/dashboard')
@@ -140,8 +140,13 @@ test('older messages load when the chat is scrolled to the top', async ({ browse
   await expect(list.getByText('Message 10', { exact: true })).toHaveCount(0)
   await expect(list.getByRole('button', { name: 'Show earlier messages' })).toBeAttached()
 
+  // On a phone only the messages scroll, not the whole page with the message field
+  // (on a computer the Chat tab is a card on the page, and the chat usually opens in its window instead)
+  if (info.project.name === 'mobile') expect(await theo.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 1)).toBe(true)
+
   // Scrolled to the top, the rest loads by itself, and there is nothing older any more
-  await list.evaluate(el => { el.scrollTop = 0 })
+  await list.hover()
+  await theo.mouse.wheel(0, -30000)
   await expect(list.getByText('Message 1', { exact: true })).toHaveCount(1)
   await expect(list.getByText('Trip "Bali with friends" created!')).toHaveCount(1)
   await expect(list.getByRole('button', { name: 'Show earlier messages' })).toHaveCount(0)
