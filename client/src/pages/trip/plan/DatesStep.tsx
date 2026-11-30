@@ -249,7 +249,7 @@ function FreeWindows({ plan, state, me, isOrganiser, organiser, whoDone }: StepP
         </div>
       ) : (
         <>
-          <div aria-label="Free windows" role="group" className="flex flex-col gap-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:[&>*]:shrink-0">
+          <div aria-label="Free windows" role="group" className="relative flex flex-col gap-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:[&>*]:shrink-0">
             {state.dateRanges.map((r, i) => (
               <WindowRow key={`${r.start}-${r.end}`} range={r} mine={r.voterIds.includes(me)} tripDays={tripDays} onVote={() => plan.voteRange(i)} />
             ))}

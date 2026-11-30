@@ -238,7 +238,7 @@ function TransportModal({ editing, plan, tripDays, currency: groupCurrency, onCl
         {error && <p role="alert" className="rounded-md bg-danger-light px-4 py-3 text-sm font-semibold text-danger">{error}</p>}
         <div className="mt-1 flex items-center gap-2">
           {old && (
-            <Button type="button" variant="link" disabled={busy} onClick={() => run(() => plan.removeTransport(old._id), 'Transport removed')} className="mr-auto text-danger hover:text-danger/80">
+            <Button type="button" variant="dangerOutline" disabled={busy} onClick={() => run(() => plan.removeTransport(old._id), 'Transport removed')} className="mr-auto">
               Remove
             </Button>
           )}

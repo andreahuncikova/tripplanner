@@ -72,7 +72,7 @@ export function Sidebar() {
         </button>
       </div>
 
-      <nav aria-label="Your trips" className="flex min-h-0 flex-col gap-0.5 overflow-y-auto">
+      <nav aria-label="Your trips" className="relative flex min-h-0 flex-col gap-0.5 overflow-y-auto">
         <NavLink to="/dashboard" end className={item} title={collapsed ? 'All trips' : undefined}>
           <span className="flex size-6 shrink-0 items-center justify-center"><AllTripsIcon /></span>{label('All trips')}
         </NavLink>

@@ -43,7 +43,7 @@ export default function DestinationStep({ plan, state, me, isOrganiser, organise
 
       {/* On a computer the list takes the free height and scrolls when there are many places; the vote count stays at the bottom */}
       <div role="group" aria-label="Destinations" className="flex flex-1 flex-col gap-2.5 lg:min-h-0">
-        <div className="flex flex-col gap-2 lg:min-h-0 lg:overflow-y-auto lg:[&>*]:shrink-0">
+        <div className="relative flex flex-col gap-2 lg:min-h-0 lg:overflow-y-auto lg:[&>*]:shrink-0">
         {state.destinations.map(d => (
           <DestinationRow
             key={d._id}

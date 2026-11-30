@@ -600,7 +600,7 @@ function DetailsModal({ stay, trip, stays, onClose }: {
               <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={e => pick(e.target.files?.[0])} />
             </label>
             {shownPhoto && (
-              <Button type="button" variant="link" size="sm" className="px-1" onClick={() => { setPhoto(null); setPreview(null) }}>Remove</Button>
+              <Button type="button" variant="dangerOutline" size="sm" onClick={() => { setPhoto(null); setPreview(null) }}>Remove</Button>
             )}
           </div>
         </div>

@@ -88,7 +88,7 @@ export default function Profile() {
                 <Button size="sm" disabled={photoBusy} onClick={() => fileInput.current?.click()}>
                   {photoBusy ? 'Saving…' : user.photo ? 'Change photo' : 'Add a photo'}
                 </Button>
-                {user.photo && !photoBusy && <Button variant="link" size="sm" onClick={removePhoto} className="px-0 text-muted lg:px-0">Remove photo</Button>}
+                {user.photo && !photoBusy && <Button variant="dangerOutline" size="sm" onClick={removePhoto}>Remove photo</Button>}
               </div>
               {photoError && <p role="alert" className="text-sm font-semibold text-danger">{photoError}</p>}
             </div>

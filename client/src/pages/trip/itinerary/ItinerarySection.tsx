@@ -471,7 +471,7 @@ function ActivityModal({ editing, days, plan, onClose }: {
         {error && <p role="alert" className="rounded-md bg-danger-light px-4 py-3 text-sm font-semibold text-danger">{error}</p>}
         <div className="mt-1 flex items-center gap-2">
           {old && (
-            <Button type="button" variant="link" disabled={busy} onClick={() => run(() => plan.removeActivity(old._id))} className="mr-auto text-danger hover:text-danger/80">
+            <Button type="button" variant="dangerOutline" disabled={busy} onClick={() => run(() => plan.removeActivity(old._id))} className="mr-auto">
               Remove
             </Button>
           )}

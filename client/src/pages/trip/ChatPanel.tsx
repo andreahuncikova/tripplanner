@@ -157,8 +157,10 @@ export default function ChatPanel({ chat, inWindow, stays, members }: { chat: Tr
     <div className="flex min-h-0 flex-1 flex-col">
       {tabs}
       <div className={cn('flex min-h-0 flex-1 flex-col', inWindow ? 'bg-chat' : 'bg-canvas')}>
-        {/* The first item's mt-auto keeps a short chat at the bottom, next to the message field. */}
-        <ol ref={list} onScroll={onScroll} aria-label="Messages" className="flex flex-1 flex-col gap-2.5 overflow-y-auto px-4 pt-4 pb-2 [&>:first-child]:mt-auto">
+        {/* The first item's mt-auto keeps a short chat at the bottom, next to the message field. relative keeps the hidden
+            screen-reader names inside the list; without it they made the whole phone page as long as the chat, so the page
+            scrolled with the message field instead of only the messages. */}
+        <ol ref={list} onScroll={onScroll} aria-label="Messages" className="relative flex flex-1 flex-col gap-2.5 overflow-y-auto px-4 pt-4 pb-2 [&>:first-child]:mt-auto">
           {/* Also a button, for the keyboard and for a chat that is too short to scroll */}
           {chat.hasOlder && (
             <li className="flex justify-center">
@@ -466,7 +468,7 @@ function SavedList({ chat, mineId, inWindow }: { chat: TripChat; mineId?: string
     )
   }
   return (
-    <ul aria-label="Saved" className={cn('flex flex-1 flex-col gap-2 overflow-y-auto p-4', bg)}>
+    <ul aria-label="Saved" className={cn('relative flex flex-1 flex-col gap-2 overflow-y-auto p-4', bg)}>
       {chat.saved.map(m => <SavedItem key={m._id} message={m} mineId={mineId} inWindow={inWindow} onRemove={() => { if (m._id) chat.setSaved(m._id, false) }} />)}
     </ul>
   )
