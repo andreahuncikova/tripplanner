@@ -182,6 +182,8 @@ export default function Profile() {
       <Modal open={dialog === 'password'} onClose={close} title="Change your password" description="Your other devices are logged out; this one stays logged in.">
         {dialog === 'password' && (
           <EditForm onSave={async form => {
+            // Typed twice, so a typo cannot lock the user out (EditForm shows the message)
+            if (form.get('newPassword') !== form.get('repeatPassword')) throw new Error('The two new passwords are not the same')
             updateSession(await api<{ token: string; user: User }>('/api/auth/password', {
               method: 'POST',
               body: JSON.stringify({ currentPassword: form.get('currentPassword'), newPassword: form.get('newPassword') }),
@@ -191,6 +193,7 @@ export default function Profile() {
           }}>
             <Input label="Current password" name="currentPassword" type="password" required autoComplete="current-password" />
             <Input label="New password" name="newPassword" type="password" required minLength={8} autoComplete="new-password" hint="At least 8 characters." />
+            <Input label="Repeat new password" name="repeatPassword" type="password" required autoComplete="new-password" />
           </EditForm>
         )}
       </Modal>

@@ -17,6 +17,8 @@ export default function ResetPassword() {
   const navigate = useNavigate()
   const toast = useToast()
   const [password, setPassword] = useState('')
+  // Typed twice, like at sign-up, so a typo cannot lock the user out again
+  const [repeat, setRepeat] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const longEnough = password.length >= PASSWORD_MIN
@@ -24,6 +26,7 @@ export default function ResetPassword() {
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
     setError('')
+    if (password !== repeat) return setError('The two passwords are not the same')
     setBusy(true)
     try {
       updateSession(await api<{ token: string; user: User }>('/api/auth/reset', {
@@ -54,10 +57,23 @@ export default function ResetPassword() {
           hint={`${longEnough ? '✓ ' : ''}At least ${PASSWORD_MIN} characters`}
           hintTone={longEnough ? 'success' : 'muted'}
         />
+        <Input
+          label="Repeat new password"
+          type="password"
+          autoComplete="new-password"
+          required
+          value={repeat}
+          onChange={e => setRepeat(e.target.value)}
+          // Only once the second one is as long as the first, so it does not complain while the user is still typing
+          error={repeat && repeat.length >= password.length && repeat !== password ? 'The passwords are not the same' : undefined}
+          hint={repeat && repeat === password ? '✓ The same' : undefined}
+          hintTone="success"
+        />
         {error && (
           <div role="alert" className="flex flex-col gap-1 rounded-md bg-danger-light px-4 py-3 text-sm font-semibold text-danger">
             {error}
-            <Link to="/login?mode=forgot" className="text-danger underline hover:text-danger">Ask for a new link</Link>
+            {/* Only when the link itself no longer works (routes/auth.ts), not for two different passwords */}
+            {error.startsWith('This link') && <Link to="/login?mode=forgot" className="text-danger underline hover:text-danger">Ask for a new link</Link>}
           </div>
         )}
         <Button type="submit" size="lg" fullWidth disabled={busy || !longEnough}>{busy ? 'Saving…' : 'Save and log in'}</Button>

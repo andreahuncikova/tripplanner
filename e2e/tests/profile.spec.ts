@@ -95,7 +95,12 @@ test('the password can be changed in the profile', async ({ page }) => {
   await page.getByRole('button', { name: /^Change the password/ }).click()
   const dialog = page.getByRole('dialog', { name: 'Change your password' })
   await dialog.getByLabel('Current password').fill('password1')
-  await dialog.getByLabel('New password').fill('password2')
+  await dialog.getByLabel('New password', { exact: true }).fill('password2')
+  // Two different new passwords are refused, so a typo cannot lock the user out
+  await dialog.getByLabel('Repeat new password').fill('passwrod2')
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(dialog.getByRole('alert')).toContainText('The two new passwords are not the same')
+  await dialog.getByLabel('Repeat new password').fill('password2')
   await dialog.getByRole('button', { name: 'Save' }).click()
   await expect(dialog).toBeHidden()
 
@@ -182,13 +187,20 @@ test('a forgotten password is changed with the link from the e-mail', async ({ p
 
   await page.goto(new URL(devLink).pathname + new URL(devLink).search)
   await expect(page.getByRole('button', { name: 'Save and log in' })).toBeDisabled()
-  await page.getByLabel('New password').fill('password2')
+  await page.getByLabel('New password', { exact: true }).fill('password2')
+  // The new password is typed twice; two different ones are refused before anything is sent
+  await page.getByLabel('Repeat new password').fill('passwrod2')
+  await page.getByRole('button', { name: 'Save and log in' }).click()
+  await expect(page.getByRole('alert')).toContainText('The two passwords are not the same')
+  await expect(page.getByRole('link', { name: 'Ask for a new link' })).toHaveCount(0)
+  await page.getByLabel('Repeat new password').fill('password2')
   await page.getByRole('button', { name: 'Save and log in' }).click()
   await expect(page).toHaveURL(/\/dashboard$/)
 
   // The link works only once
   await page.goto(new URL(devLink).pathname + new URL(devLink).search)
-  await page.getByLabel('New password').fill('password3')
+  await page.getByLabel('New password', { exact: true }).fill('password3')
+  await page.getByLabel('Repeat new password').fill('password3')
   await page.getByRole('button', { name: 'Save and log in' }).click()
   await expect(page.getByRole('alert')).toContainText('This link does not work any more')
 
