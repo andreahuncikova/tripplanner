@@ -12,10 +12,6 @@ export interface User {
   color: string
   // The profile photo ("/api/files/<id>"), or null: then the coloured letter is shown
   photo: string | null
-  // The name in the user's PayPal.Me link (paypal.me/<name>), or null
-  paypalMe: string | null
-  // The phone number the user gets MobilePay payments on, e.g. "+4512345678", or null
-  mobilePay: string | null
   // A new e-mail waiting for its owner to click the link sent to it
   pendingEmail: string | null
 }
@@ -31,10 +27,6 @@ export interface Member {
   username: string
   color: string
   photo?: string | null
-  // Where the others can pay this member back (paypal.me/<name>)
-  paypalMe?: string | null
-  // ... or their MobilePay number. MobilePay has no payment link for private people, so the Budget shows the number to copy.
-  mobilePay?: string | null
   joinedAt: string
 }
 
@@ -165,7 +157,7 @@ export interface Expense {
   createdAt: string
 }
 
-// A payment that settles the trip, e.g. Leo paid Mia €182 through PayPal. There is no record while it is not paid.
+// A payment that settles the trip, e.g. Leo paid Mia €182 by bank transfer, MobilePay or in cash. There is no record while it is not paid.
 // 'paid': the payer said they paid; 'confirmed': the person who got the money said it arrived.
 // Both count in Settle up; the one who got the money can say it never arrived, which takes the payment away again.
 export type PaymentStatus = 'paid' | 'confirmed'

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { paypalLink, settleUp } from '../../shared/money';
+import { settleUp } from '../../shared/money';
 
 const rates = { EUR: 1, DKK: 7.46, IDR: 17000 };
 const e = (paidByUserId: string, amount: number, splitAmongUserIds: string[], currency = 'EUR', shares?: { userId: string; amount: number }[]) =>
@@ -56,17 +56,5 @@ describe('settleUp', () => {
 
   it('is empty when everyone is even', () => {
     expect(settleUp([e('mia', 20, ['mia', 'theo']), e('theo', 20, ['mia', 'theo'])], 'EUR', rates)).toEqual([]);
-  });
-});
-
-describe('paypalLink', () => {
-  it('fills in the amount and the currency PayPal takes', () => {
-    expect(paypalLink('miakarlsen', 45.2, 'EUR')).toBe('https://paypal.me/miakarlsen/45.20EUR');
-    expect(paypalLink('miakarlsen', 300, 'DKK')).toBe('https://paypal.me/miakarlsen/300.00DKK');
-    expect(paypalLink('miakarlsen', 1500, 'JPY')).toBe('https://paypal.me/miakarlsen/1500JPY');
-  });
-
-  it('leaves the amount out for a currency PayPal does not take', () => {
-    expect(paypalLink('miakarlsen', 50000, 'IDR')).toBe('https://paypal.me/miakarlsen');
   });
 });

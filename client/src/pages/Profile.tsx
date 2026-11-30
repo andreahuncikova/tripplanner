@@ -7,9 +7,8 @@ import { shrinkPhoto, uploadFile } from '../lib/files'
 import { Avatar, Button, Input, Modal, useToast } from '../components/ui'
 import { BackIcon } from '../components/layout/icons'
 import { EditForm, Row, Section } from './settingsParts'
-import { formatPhone } from '../lib/budget'
 
-type Dialog = 'name' | 'email' | 'password' | 'paypal' | 'mobilepay'
+type Dialog = 'name' | 'email' | 'password'
 // Profile photos are shown small, so a side of 512 px is plenty and keeps the file storage small
 const PHOTO_SIDE = 512
 
@@ -27,7 +26,7 @@ export default function Profile() {
   if (!user) return null
 
   // Name and photo: the answer has a new log-in token, because the token carries the name
-  async function saveProfile(changes: { username?: string; photo?: string | null; paypalMe?: string | null; mobilePay?: string | null }) {
+  async function saveProfile(changes: { username?: string; photo?: string | null }) {
     updateSession(await api<{ token: string; user: User }>('/api/auth/profile', { method: 'PATCH', body: JSON.stringify(changes) }))
   }
 
@@ -76,7 +75,7 @@ export default function Profile() {
         <h1 className="text-title font-extrabold lg:text-heading">Profile</h1>
       </header>
 
-      {/* Laid out like Trip settings: on a computer You and Log out on the left, Account and Payment methods on the right */}
+      {/* Laid out like Trip settings: on a computer You and Log out on the left, Account on the right */}
       <div className="flex flex-1 flex-col gap-5 px-6 py-5 lg:grid lg:flex-none lg:grid-cols-2 lg:items-start lg:gap-6 lg:p-0">
         <Section title="You">
           {/* The photo the others see next to your messages, votes and expenses */}
@@ -107,13 +106,6 @@ export default function Profile() {
           <Row label="Password" value="••••••••" onEdit={() => setDialog('password')} />
         </Section>
 
-        {/* How the others pay you back when the trip is settled (Settle up in the Budget) */}
-        <Section title="Payment methods" className="lg:col-start-2 lg:row-start-2">
-          <Row label="PayPal.Me" value={user.paypalMe ? `paypal.me/${user.paypalMe}` : 'Not added'} onEdit={() => setDialog('paypal')} />
-          <Row label="MobilePay" value={user.mobilePay ? formatPhone(user.mobilePay) : 'Not added'} onEdit={() => setDialog('mobilepay')} />
-          <p className="px-4 py-3.5 text-sm text-muted lg:px-5">Your friends see these in Settle up when they pay you back.</p>
-        </Section>
-
         {/* Like "Leave or delete" in Trip settings: a card on a computer, a full-width button on a phone */}
         <section aria-label="Log out" className="mt-6 flex flex-col gap-2.5 lg:col-start-1 lg:row-start-2 lg:mt-0 lg:flex-row lg:flex-wrap lg:items-center lg:gap-3 lg:rounded-xl lg:bg-white lg:p-5 lg:shadow-card">
           <div className="hidden lg:flex lg:basis-full lg:flex-col lg:gap-0.5">
@@ -130,36 +122,6 @@ export default function Profile() {
           <EditForm onSave={async form => { await saveProfile({ username: String(form.get('username')) }); toast('Saved'); close() }}>
             <Input label="Your name" name="username" defaultValue={user.username} required maxLength={30} autoComplete="name" />
           </EditForm>
-        )}
-      </Modal>
-
-      <Modal open={dialog === 'paypal'} onClose={close} title="PayPal.Me" description="Paste your link from the PayPal app.">
-        {dialog === 'paypal' && (
-          <div className="flex flex-col gap-3">
-            <EditForm onSave={async form => { await saveProfile({ paypalMe: String(form.get('paypalMe')) }); toast('Saved'); close() }}>
-              <Input label="Your PayPal.Me link" name="paypalMe" defaultValue={user.paypalMe ? `paypal.me/${user.paypalMe}` : ''} required placeholder="paypal.me/yourname" autoComplete="off" />
-            </EditForm>
-            {user.paypalMe && (
-              <Button variant="link" onClick={async () => { await saveProfile({ paypalMe: null }); toast('PayPal.Me link removed'); close() }} className="self-center text-muted">
-                Remove the link
-              </Button>
-            )}
-          </div>
-        )}
-      </Modal>
-
-      <Modal open={dialog === 'mobilepay'} onClose={close} title="MobilePay" description="The number you get MobilePay payments on.">
-        {dialog === 'mobilepay' && (
-          <div className="flex flex-col gap-3">
-            <EditForm onSave={async form => { await saveProfile({ mobilePay: String(form.get('mobilePay')) }); toast('Saved'); close() }}>
-              <Input label="Your MobilePay number" name="mobilePay" type="tel" defaultValue={user.mobilePay ? formatPhone(user.mobilePay) : ''} required placeholder="12 34 56 78" autoComplete="tel"  />
-            </EditForm>
-            {user.mobilePay && (
-              <Button variant="link" onClick={async () => { await saveProfile({ mobilePay: null }); toast('MobilePay number removed'); close() }} className="self-center text-muted">
-                Remove the number
-              </Button>
-            )}
-          </div>
         )}
       </Modal>
 

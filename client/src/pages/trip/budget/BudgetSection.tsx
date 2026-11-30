@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from 'react'
 import type { Expense, Member, Payment, TripState } from '@shared/types'
 import { useAuth } from '../../../auth/useAuth'
-import { budgetTotals, formatMoney, formatPhone } from '../../../lib/budget'
-import { convert, decimals, paypalLink, PAYPAL_CURRENCIES, settleUp, type Transfer } from '@shared/money'
+import { budgetTotals, formatMoney } from '../../../lib/budget'
+import { convert, settleUp, type Transfer } from '@shared/money'
 import { useFxRates } from '../../../lib/currencies'
 import { cn } from '../../../lib/cn'
 import type { TripPlan } from '../../../socket/useTripPlan'
@@ -122,7 +122,7 @@ function Tile({ label, value, dark }: { label: string; value: string; dark?: boo
 // Who pays whom at the end of the trip, and the payments already made. Each payment goes through three states:
 // not paid (a line here) → paid (the payer tapped "I have paid") → confirmed (the person who got it said it arrived).
 // Paid and confirmed payments already count, so the lines above only show what is still left to pay.
-// Your own lines come first: what you owe has a Pay button that opens the other person's PayPal.Me link with the amount.
+// Your own lines come first. The app moves no money: the payer pays in their own bank, MobilePay or in cash, and taps "I have paid".
 function SettleUp({ plan, transfers, payments, me, members, currency, name }: {
   plan: TripPlan; transfers: Transfer[]; payments: Payment[]; me: string; members: Member[]; currency: string; name: (id: string) => string
 }) {
@@ -202,8 +202,6 @@ function Who({ dim, status, children }: { dim: boolean; status: ReactNode; child
   )
 }
 
-const payLink = 'inline-flex min-h-10 items-center rounded-md bg-roche px-4 text-sm font-bold text-white no-underline hover:bg-roche-light hover:text-white lg:min-h-9'
-
 function TransferRow({ transfer: t, me, members, currency, name, busy, onPaid }: {
   transfer: Transfer; me: string; members: Member[]; currency: string; name: (id: string) => string; busy: boolean; onPaid: () => void
 }) {
@@ -220,46 +218,12 @@ function TransferRow({ transfer: t, me, members, currency, name, busy, onPaid }:
       <span className="font-bold">{formatMoney(t.amount, currency)}</span>
       {iPay && (
         <div className="flex w-full flex-wrap items-center justify-end gap-2 lg:w-auto">
-          {payee?.paypalMe ? (
-            <a href={paypalLink(payee.paypalMe, t.amount, currency)} target="_blank" rel="noopener noreferrer"
-              aria-label={`Pay ${name(t.to)} ${formatMoney(t.amount, currency)} with PayPal`} className={payLink}>
-              Pay
-            </a>
-          ) : !payee?.mobilePay && (
-            <span className="mr-auto text-sm text-muted lg:mr-0">
-              {payee ? `${name(t.to)} has not added a way to pay yet` : 'This person has left the trip'}
-            </span>
-          )}
-          {/* Also for money paid another way, e.g. cash or MobilePay */}
-          {payee && <Button variant="secondary" size="sm" disabled={busy} onClick={onPaid}>I have paid</Button>}
+          {payee
+            ? <Button variant="secondary" size="sm" disabled={busy} onClick={onPaid}>I have paid</Button>
+            : <span className="text-sm text-muted">This person has left the trip</span>}
         </div>
       )}
-      {iPay && payee?.mobilePay && <MobilePayLine number={payee.mobilePay} amount={t.amount} currency={currency} name={name(t.to)} />}
-      {iPay && payee?.paypalMe && !PAYPAL_CURRENCIES.includes(currency) && (
-        <span className="w-full text-sm text-muted">PayPal does not take {currency}, so type the amount in PayPal yourself.</span>
-      )}
     </li>
-  )
-}
-
-// MobilePay has no payment link for private people, only for businesses, so the number and the amount are shown
-// to copy into the MobilePay app. After paying, "I have paid" marks it like any other payment.
-function MobilePayLine({ number, amount, currency, name }: { number: string; amount: number; currency: string; name: string }) {
-  const toast = useToast()
-  // As the MobilePay app takes it, with a decimal comma and without ",00": "120", "45,20"
-  const appAmount = amount.toFixed(decimals(currency)).replace('.', ',').replace(/,0+$/, '')
-  const copy = (value: string, done: string) =>
-    navigator.clipboard.writeText(value).then(() => toast(done), () => toast('Copying did not work — please type it in'))
-  return (
-    <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-1.5 rounded-md bg-canvas px-3 py-2 text-sm">
-      <span className="w-full min-w-0 lg:w-auto lg:flex-1">
-        Send {formatMoney(amount, currency)} to {name} with MobilePay: <strong className="whitespace-nowrap">{formatPhone(number)}</strong>
-      </span>
-      <span className="flex gap-3">
-        <Button variant="link" size="sm" className="min-h-8 px-0 lg:min-h-8" onClick={() => copy(number, 'Number copied')}>Copy number</Button>
-        <Button variant="link" size="sm" className="min-h-8 px-0 lg:min-h-8" onClick={() => copy(appAmount, 'Amount copied')}>Copy amount</Button>
-      </span>
-    </div>
   )
 }
 

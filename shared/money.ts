@@ -101,15 +101,3 @@ export function settleUp(expenses: PaidExpenseLike[], currency: string, rates: R
   }
   return transfers;
 }
-
-// The currencies PayPal can take money in; for other currencies the Pay link opens without an amount
-export const PAYPAL_CURRENCIES = ['AUD', 'BRL', 'CAD', 'CHF', 'CNY', 'CZK', 'DKK', 'EUR', 'GBP', 'HKD', 'HUF', 'ILS', 'JPY',
-  'MXN', 'MYR', 'NOK', 'NZD', 'PHP', 'PLN', 'SEK', 'SGD', 'THB', 'TWD', 'USD'];
-
-// The PayPal.Me link that pays this person, with the amount and currency filled in when PayPal takes that currency:
-// https://paypal.me/miakarlsen/45.20EUR
-export function paypalLink(name: string, amount: number, currency: string): string {
-  const base = `https://paypal.me/${encodeURIComponent(name)}`;
-  if (!PAYPAL_CURRENCIES.includes(currency)) return base;
-  return `${base}/${amount.toFixed(decimals(currency))}${currency}`;
-}

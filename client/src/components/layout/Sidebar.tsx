@@ -111,7 +111,7 @@ export function Sidebar() {
         <div className="mt-auto border-t border-line pt-3">
         <NavLink
           to="/profile"
-          title={collapsed ? 'Profile and payments' : undefined}
+          title={collapsed ? 'Your profile' : undefined}
           className={({ isActive }) => cn(
             'flex items-center gap-2.5 rounded-lg py-2 text-roche hover:bg-canvas hover:text-roche',
             collapsed ? 'justify-center' : 'px-2.5',
@@ -122,7 +122,7 @@ export function Sidebar() {
           {!collapsed && (
             <span className="flex min-w-0 flex-col leading-tight">
               <strong className="truncate text-sm">{user.username}</strong>
-              <span className="text-xs text-muted">Profile and payments</span>
+              <span className="text-xs text-muted">Your profile</span>
             </span>
           )}
         </NavLink>

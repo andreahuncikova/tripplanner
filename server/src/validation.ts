@@ -50,30 +50,7 @@ export function checkPasswordChange(body: unknown): Result<{ currentPassword: st
 
 // The profile: a new name and/or photo. The photo is the address of an avatar the user uploaded
 // ("/api/files/<id>", checked against the file storage in routes/auth.ts), or null to remove it.
-// A PayPal.Me name from what people paste: "paypal.me/miakarlsen", "https://www.paypal.com/paypalme/miakarlsen/20",
-// "@miakarlsen" or just "miakarlsen". PayPal.Me names have 1–20 letters and numbers. null when it is not one.
-export function paypalMeName(v: unknown): string | null {
-  const name = text(v).trim()
-    .replace(/^https?:\/\//i, '').replace(/^www\./i, '')
-    .replace(/^paypal\.me\//i, '').replace(/^paypal\.com\/paypalme\//i, '')
-    .replace(/^@/, '')
-    .split(/[/?#]/)[0];
-  return /^[A-Za-z0-9]{1,20}$/.test(name) ? name : null;
-}
-
-// A MobilePay number from what people type. MobilePay is used in Denmark (+45 and 8 digits) and Finland (+358).
-// A Danish number may be written without +45, a Finnish one with its leading 0 (040 123 4567).
-// Kept as "+4512345678"; null when it is not one.
-export function mobilePayNumber(v: unknown): string | null {
-  const n = text(v).replace(/[\s().-]/g, '').replace(/^00/, '+');
-  if (/^[1-9]\d{7}$/.test(n)) return `+45${n}`;   // a leading 0 means a Finnish number
-  if (/^\+45\d{8}$/.test(n)) return n;
-  if (/^0\d{5,10}$/.test(n)) return `+358${n.slice(1)}`;
-  if (/^\+358\d{5,10}$/.test(n)) return n;
-  return null;
-}
-
-type ProfileChanges = { username?: string; photoId?: string | null; paypalMe?: string | null; mobilePay?: string | null };
+type ProfileChanges = { username?: string; photoId?: string | null };
 
 export function checkProfile(body: unknown): Result<ProfileChanges> {
   const b = (body ?? {}) as Record<string, unknown>;
@@ -90,22 +67,6 @@ export function checkProfile(body: unknown): Result<ProfileChanges> {
       const id = /^\/api\/files\/([a-f0-9]{48})$/.exec(text(b.photo))?.[1];
       if (!id) return { ok: false, error: 'That photo could not be found — please upload it again' };
       value.photoId = id;
-    }
-  }
-  if ('paypalMe' in b) {
-    if (b.paypalMe === null || b.paypalMe === '') value.paypalMe = null;
-    else {
-      const name = paypalMeName(b.paypalMe);
-      if (!name) return { ok: false, error: 'Please paste your PayPal.Me link, for example paypal.me/yourname' };
-      value.paypalMe = name;
-    }
-  }
-  if ('mobilePay' in b) {
-    if (b.mobilePay === null || b.mobilePay === '') value.mobilePay = null;
-    else {
-      const number = mobilePayNumber(b.mobilePay);
-      if (!number) return { ok: false, error: 'Please enter the phone number you use for MobilePay, for example 12 34 56 78' };
-      value.mobilePay = number;
     }
   }
   if (!Object.keys(value).length) return { ok: false, error: 'Nothing to change' };
