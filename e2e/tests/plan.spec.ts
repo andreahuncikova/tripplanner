@@ -44,9 +44,9 @@ test('the group suggests places and votes, and the organiser confirms the winner
   const { mia, theo, code } = await planWithTwo(browser, { name: 'Summer', dates: { mode: 'find', fromMonth: month, toMonth: month } })
   await expect(mia.getByRole('heading', { name: 'Step 1: Where should we go?' })).toBeVisible()
   await expect(currentStep(mia)).toHaveText(/Destination/)
-  // The header is the same in every phase; while the group plans, Stays, Itinerary and Budget are locked
+  // The header is the same in every phase; while the group plans, Stays, Transport, Itinerary and Budget are locked
   await expect(sectionLink(mia, 'Plan')).not.toHaveAttribute('aria-disabled')
-  for (const name of ['Stays', 'Itinerary', 'Budget']) await expect(sectionLink(mia, name)).toHaveAttribute('aria-disabled', 'true')
+  for (const name of ['Stays', 'Transport', 'Itinerary', 'Budget']) await expect(sectionLink(mia, name)).toHaveAttribute('aria-disabled', 'true')
 
   await mia.getByLabel('Suggest a place').fill('Bali')
   await mia.getByRole('button', { name: 'Add' }).click()
@@ -125,7 +125,7 @@ test('everyone marks busy days, the organiser finds free windows and confirms th
   // With the dates confirmed both planning steps are done, and the other sections open
   await expect(theo.getByRole('list', { name: 'Planning steps' })).toContainText('Dates, done')
   await expect(currentStep(theo)).toHaveCount(0)
-  for (const name of ['Stays', 'Itinerary', 'Budget']) await expect(sectionLink(theo, name)).not.toHaveAttribute('aria-disabled')
+  for (const name of ['Stays', 'Transport', 'Itinerary', 'Budget']) await expect(sectionLink(theo, name)).not.toHaveAttribute('aria-disabled')
 
   // The organiser can go back a step after a question; the group then votes again
   await expect(theo.getByRole('button', { name: 'Go back a step' })).toHaveCount(0)

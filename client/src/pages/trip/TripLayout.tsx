@@ -3,6 +3,8 @@ import { Link, NavLink, Outlet, useLocation, useMatch, useParams } from 'react-r
 import { cn } from '../../lib/cn'
 import { countdown, people } from '../../lib/trips'
 import { useTripChat } from '../../socket/useTripChat'
+import { useUnreadChat } from '../../socket/useUnreadChat'
+import { useAuth } from '../../auth/useAuth'
 import { useTripPlan } from '../../socket/useTripPlan'
 import { useTripStays } from '../../socket/useTripStays'
 import {
@@ -46,6 +48,9 @@ export default function TripLayout() {
   // so nothing is missed while the chat window is closed or another tab is open.
   const { trip } = useTripSummary(tripId)
   const chat = useTripChat(tripId)
+  // New messages from the others while the chat is closed: a red number on the chat button and the Chat tab
+  const { user } = useAuth()
+  const unread = useUnreadChat(tripId, chat.messages, user?._id, chatOpen || onChatTab)
   const plan = useTripPlan(tripId)
   const stays = useTripStays(tripId)
   // The header is the same in every phase: the section switch. While the group chooses the destination and the dates,
@@ -141,8 +146,12 @@ export default function TripLayout() {
               isActive ? 'font-bold text-sommet' : 'font-semibold text-muted hover:text-roche',
             )}
           >
-            <s.icon />
+            <span className="relative">
+              <s.icon />
+              {s.path === 'chat' && <UnreadBadge count={unread} className="absolute -top-1.5 -right-2.5" />}
+            </span>
             {s.label}
+            {s.path === 'chat' && unread > 0 && <span className="sr-only">, {unread} unread</span>}
           </NavLink>
         ))}
       </nav>
@@ -167,16 +176,26 @@ export default function TripLayout() {
       )}
       {!onChatTab && <button
         type="button"
-        aria-label={chatOpen ? 'Close group chat' : 'Open group chat'}
+        aria-label={chatOpen ? 'Close group chat' : `Open group chat${unread ? ` (${unread} unread)` : ''}`}
         aria-expanded={chatOpen}
         onClick={() => setChatOpen(o => !o)}
-        className={cn(
-          'fixed right-7 bottom-7 z-30 hidden size-15 items-center justify-center rounded-full text-white shadow-float lg:flex',
-          chatOpen ? 'bg-roche' : 'bg-sommet hover:bg-sommet-dark',
-        )}
+        // Black like the main buttons of the app (Button variant primary)
+        className="fixed right-7 bottom-7 z-30 hidden size-15 items-center justify-center rounded-full bg-roche text-white shadow-float hover:bg-roche-light lg:flex"
       >
         {chatOpen ? <ChevronDownIcon /> : <ChatIcon />}
+        {!chatOpen && <UnreadBadge count={unread} className="absolute -top-0.5 -right-0.5 ring-2 ring-canvas" />}
       </button>}
     </div>
+  )
+}
+
+// The number of unread messages in a small red circle; nothing when there are none. 10 and more show as "9+".
+// Screen readers hear the number in the name of the button or the tab instead ("Chat, 2 unread").
+function UnreadBadge({ count, className }: { count: number; className?: string }) {
+  if (!count) return null
+  return (
+    <span aria-hidden="true" className={cn('flex h-5 min-w-5 items-center justify-center rounded-full bg-alert px-1.5 text-2xs leading-none font-bold text-white', className)}>
+      {count > 9 ? '9+' : count}
+    </span>
   )
 }

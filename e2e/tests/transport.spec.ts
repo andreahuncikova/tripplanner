@@ -27,11 +27,11 @@ async function tripWithDates(browser: Browser) {
   return { mia, theo, code: code as string }
 }
 
-test('transport added on the Stays tab shows on its day in the itinerary, and its price goes into the budget once', async ({ browser }) => {
+test('transport added on the Transport tab shows on its day in the itinerary, and its price goes into the budget once', async ({ browser }) => {
   const { mia, theo, code } = await tripWithDates(browser)
-  await mia.goto(`/trips/${code}/stays`)
+  await mia.goto(`/trips/${code}/transport`)
   await theo.goto(`/trips/${code}/itinerary`)
-  const transport = mia.getByRole('region', { name: 'Transport' })
+  const transport = mia.getByRole('region', { name: 'Transport', exact: true })
   await expect(transport).toContainText('No transport yet')
 
   await transport.getByRole('button', { name: 'Add transport' }).click()
@@ -56,8 +56,8 @@ test('transport added on the Stays tab shows on its day in the itinerary, and it
   await theo.getByRole('group', { name: 'Days of the trip' }).getByRole('button', { name: /^Saturday 13 March/ }).click()
   const rides = theo.getByRole('list', { name: 'Transport on Saturday 13 March' })
   await expect(rides).toContainText('09:15Ubud → UluwatuTrain · open booking')
-  await theo.goto(`/trips/${code}/stays`)
-  await expect(theo.getByRole('region', { name: 'Transport' }).getByRole('button', { name: 'Change Ubud → Uluwatu' })).toHaveCount(0)
+  await theo.goto(`/trips/${code}/transport`)
+  await expect(theo.getByRole('region', { name: 'Transport', exact: true }).getByRole('button', { name: 'Change Ubud → Uluwatu' })).toHaveCount(0)
 
   // Mia adds the price to the budget; the form is filled in, and afterwards the ride says so
   await transport.getByRole('button', { name: 'Add to budget' }).click()
@@ -72,7 +72,7 @@ test('transport added on the Stays tab shows on its day in the itinerary, and it
   await expect(mia.getByRole('region', { name: 'Settle up' })).toContainText('Theo owes youNot paid€24')
 
   // Moved to another day it leaves the second day; removed, it is gone for Theo too
-  await mia.goto(`/trips/${code}/stays`)
+  await mia.goto(`/trips/${code}/transport`)
   await transport.getByRole('button', { name: 'Change Ubud → Uluwatu' }).click()
   const change = mia.getByRole('dialog', { name: 'Change transport' })
   await change.getByLabel('Day').selectOption('2027-03-14')
@@ -82,5 +82,5 @@ test('transport added on the Stays tab shows on its day in the itinerary, and it
   await transport.getByRole('button', { name: 'Change Ubud → Uluwatu' }).click()
   await change.getByRole('button', { name: 'Remove' }).click()
   await expect(transport).toContainText('No transport yet')
-  await expect(theo.getByRole('region', { name: 'Transport' })).toContainText('No transport yet')
+  await expect(theo.getByRole('region', { name: 'Transport', exact: true })).toContainText('No transport yet')
 })

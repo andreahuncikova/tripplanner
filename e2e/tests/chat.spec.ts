@@ -79,3 +79,40 @@ test('a link in a message can be clicked and is readable on your own blue bubble
   const [color, background] = await link.evaluate(a => [getComputedStyle(a).color, getComputedStyle(a.closest('p')!).backgroundColor])
   expect(color).not.toBe(background)
 })
+
+test('new messages from others show as a red number on the chat button until the chat is opened', async ({ browser }, info) => {
+  const { mia, theo, code } = await tripWithTwo(browser)
+  await mia.goto(`/trips/${code}/chat`)
+  await theo.goto(`/trips/${code}/plan`)
+  // Computer: the round chat button; phone: the Chat tab at the bottom
+  const phone = info.project.name === 'mobile'
+  const chatButton = phone
+    ? theo.getByRole('navigation', { name: 'Trip' }).getByRole('link', { name: /^Chat/ })
+    : theo.getByRole('button', { name: /^Open group chat/ })
+  await expect(chatButton).toBeVisible()
+  // Wait until Theo's trip is open on the socket (the Plan tab shows the steps), so both messages arrive after it
+  await expect(theo.getByRole('list', { name: 'Planning steps' })).toBeVisible()
+  // The old messages of a trip opened for the first time count as read
+  await expect(chatButton).not.toHaveAccessibleName(/unread/)
+
+  for (const text of ['Who books the villa?', 'I can do it tonight']) {
+    await mia.getByLabel('Message', { exact: true }).fill(text)
+    await mia.getByRole('button', { name: 'Send' }).click()
+    await expect(messages(mia).getByText(text)).toBeVisible()
+  }
+  await expect(chatButton).toHaveAccessibleName(/2 unread/)
+  await expect(chatButton).toContainText('2')
+  // Still there after a reload, because the last message seen is kept in the browser
+  await theo.reload()
+  await expect(chatButton).toHaveAccessibleName(/2 unread/)
+
+  await chatButton.click()
+  await expect(messages(theo).getByText('I can do it tonight')).toBeVisible()
+  if (!phone) await expect(theo.getByRole('button', { name: 'Close group chat' })).not.toContainText('2')
+  await theo.goto(`/trips/${code}/plan`)
+  const again = phone
+    ? theo.getByRole('navigation', { name: 'Trip' }).getByRole('link', { name: /^Chat/ })
+    : theo.getByRole('button', { name: /^Open group chat/ })
+  await expect(again).toBeVisible()
+  await expect(again).not.toHaveAccessibleName(/unread/)
+})
