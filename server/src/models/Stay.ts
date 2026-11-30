@@ -21,6 +21,9 @@ const StaySchema = new Schema({
   // The nights the group would stay, "YYYY-MM-DD": the first night and the morning they leave
   checkIn:  { type: String, default: null },
   checkOut: { type: String, default: null },
+  // The times from the booking, "HH:MM", or null: check-in from and check-out by
+  checkInTime:  { type: String, default: null },
+  checkOutTime: { type: String, default: null },
   booked:   { type: Boolean, default: false },                // the group booked it for these nights
   addedByUserId: { type: Schema.Types.ObjectId, required: true },
   likeUserIds:   { type: [Schema.Types.ObjectId], default: [] },

@@ -42,3 +42,8 @@ export function nightsRange(n: StayNights) {
 export function stayTotal(price: NonNullable<Stay['price']>, n: StayNights) {
   return { amount: price.amount * nightCount(n), currency: price.currency }
 }
+
+// The times from the booking: "check-in 15:00 · check-out 11:00", one of them, or '' when there are none
+export function timesText(n: StayNights) {
+  return [n.checkInTime && `check-in ${n.checkInTime}`, n.checkOutTime && `check-out ${n.checkOutTime}`].filter(Boolean).join(' · ')
+}

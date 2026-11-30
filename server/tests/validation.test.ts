@@ -250,7 +250,19 @@ describe('checkStayNights', () => {
 
   it('accepts nights inside the trip, check-out on its last day', () => {
     expect(checkStayNights({ checkIn: '2027-06-17', checkOut: '2027-06-20' }, trip))
-      .toEqual({ ok: true, value: { checkIn: '2027-06-17', checkOut: '2027-06-20' } });
+      .toEqual({ ok: true, value: { checkIn: '2027-06-17', checkOut: '2027-06-20', checkInTime: null, checkOutTime: null } });
+  });
+
+  it('takes the check-in and check-out times from the booking, or none', () => {
+    expect(checkStayNights({ checkIn: '2027-06-17', checkOut: '2027-06-20', checkInTime: '15:00', checkOutTime: '11:00' }, trip))
+      .toMatchObject({ ok: true, value: { checkInTime: '15:00', checkOutTime: '11:00' } });
+    expect(checkStayNights({ checkIn: '2027-06-17', checkOut: '2027-06-20', checkInTime: '', checkOutTime: '' }, trip))
+      .toMatchObject({ ok: true, value: { checkInTime: null, checkOutTime: null } });
+    // An object instead of text is no time, so it counts as none
+    expect(checkStayNights({ checkIn: '2027-06-17', checkOut: '2027-06-20', checkInTime: { $ne: '' } }, trip)).toMatchObject({ ok: true, value: { checkInTime: null } });
+    for (const t of ['24:00', '3pm']) {
+      expect(checkStayNights({ checkIn: '2027-06-17', checkOut: '2027-06-20', checkInTime: t }, trip)).toEqual({ ok: false, error: 'Please choose a time, or leave it empty' });
+    }
   });
 
   it('clears the nights with null', () => {

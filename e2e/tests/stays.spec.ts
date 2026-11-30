@@ -115,15 +115,23 @@ test('the nights of a stay are chosen inside the trip dates and everyone sees th
   await mia.getByRole('button', { name: 'Choose nights for alfama-flat.invalid' }).click()
   const dialog = mia.getByRole('dialog', { name: 'Nights' })
   // Check-in starts on the first day of the trip
-  await expect(dialog.getByLabel('Check-in')).toHaveValue('2027-06-10')
-  await dialog.getByLabel('Check-in').fill('2027-06-12')
-  await dialog.getByLabel('Check-out').fill('2027-06-15')
+  await expect(dialog.getByLabel('Check-in', { exact: true })).toHaveValue('2027-06-10')
+  await dialog.getByLabel('Check-in', { exact: true }).fill('2027-06-12')
+  await dialog.getByLabel('Check-out', { exact: true }).fill('2027-06-15')
   await expect(dialog.getByText('3 nights')).toBeVisible()
+  // The times from the booking are optional
+  await dialog.getByLabel('Check-in time').fill('15:00')
+  await dialog.getByLabel('Check-out time').fill('11:00')
   await dialog.getByRole('button', { name: 'Save' }).click()
   await expect(dialog).toBeHidden()
 
-  // Theo did not reload and sees the nights on the card
-  await expect(theo.getByRole('button', { name: /^Nights for alfama-flat\.invalid: 12 – 15 Jun · 3 nights/ })).toBeVisible()
+  // Theo did not reload and sees the nights and the times on the card
+  await expect(theo.getByRole('button', { name: /^Nights for alfama-flat\.invalid: 12 – 15 Jun · 3 nights, check-in 15:00 · check-out 11:00/ })).toBeVisible()
+  // and in the itinerary: check-in on the first night, check-out with its day
+  await theo.goto(`/trips/${code}/itinerary`)
+  await theo.getByRole('group', { name: 'Days of the trip' }).getByRole('button', { name: /^Saturday 12 June/ }).click()
+  await expect(theo.getByText(/night 1 of 3 · check-in 15:00 · check-out 15 Jun, 11:00/)).toBeVisible()
+  await theo.goto(`/trips/${code}/stays`)
 
   // Clearing them brings back "Choose nights"
   await theo.getByRole('button', { name: /^Nights for alfama-flat\.invalid/ }).click()
@@ -152,7 +160,7 @@ test('a booked stay fills its nights and the tab warns about nights without a st
   await expect(mia.getByRole('button', { name: 'Booked: ribeira-loft.invalid' })).toHaveCount(0)
   await mia.getByRole('button', { name: 'Choose nights for ribeira-loft.invalid' }).click()
   const dialog = mia.getByRole('dialog', { name: 'Nights' })
-  await dialog.getByLabel('Check-out').fill('2027-06-13')
+  await dialog.getByLabel('Check-out', { exact: true }).fill('2027-06-13')
   await dialog.getByRole('button', { name: 'Save' }).click()
   await expect(dialog).toBeHidden()
   await mia.getByRole('button', { name: 'Booked: ribeira-loft.invalid' }).click()

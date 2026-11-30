@@ -85,7 +85,7 @@ test('the stay for each night shows on its day', async ({ browser }) => {
   await mia.getByRole('button', { name: 'Add', exact: true }).click()
   await mia.getByRole('button', { name: 'Choose nights for jungle-villa.invalid' }).click()
   const nights = mia.getByRole('dialog', { name: 'Nights' })
-  await nights.getByLabel('Check-out').fill('2027-03-14')
+  await nights.getByLabel('Check-out', { exact: true }).fill('2027-03-14')
   await nights.getByRole('button', { name: 'Save' }).click()
   await mia.getByRole('button', { name: 'Booked: jungle-villa.invalid' }).click()
 

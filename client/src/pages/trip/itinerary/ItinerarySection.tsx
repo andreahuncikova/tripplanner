@@ -261,7 +261,7 @@ function NightStay({ day, trip, stays }: { day: string; trip: TripDays; stays: S
   const stay = covering.find(s => s.booked) ?? covering[0]
   if (day === trip.end) {
     const leaving = stays.find(s => s.booked && s.nights?.checkOut === day)
-    return <p className="text-sm text-white/70">{leaving ? <>Check-out from <strong className="text-white">{leaving.title ?? platformName(leaving)}</strong> today.</> : 'The last day of the trip.'}</p>
+    return <p className="text-sm text-white/70">{leaving ? <>Check-out from <strong className="text-white">{leaving.title ?? platformName(leaving)}</strong> today{leaving.nights?.checkOutTime && <> by {leaving.nights.checkOutTime}</>}.</> : 'The last day of the trip.'}</p>
   }
   if (!stay?.nights) {
     // Amber, like "No stay booked" on the Stays tab
@@ -287,7 +287,12 @@ function NightStay({ day, trip, stays }: { day: string; trip: TripDays; stays: S
           <strong className="truncate text-sm">{stay.title ?? platformName(stay)}</strong>
           {!stay.booked && <span className="shrink-0 rounded-[6px] bg-chemin/15 px-1.5 py-0.5 text-2xs font-bold text-chemin">not booked</span>}
         </span>
-        <span className="text-xs text-white/70">{where && `${where} · `}night {nightNo} of {nightCount(n)} · check-out {shortDayText(n.checkOut)}</span>
+        {/* The times from the booking: check-in on the first night, and check-out with its day */}
+        <span className="text-xs text-white/70">
+          {where && `${where} · `}night {nightNo} of {nightCount(n)}
+          {day === n.checkIn && n.checkInTime && ` · check-in ${n.checkInTime}`}
+          {` · check-out ${shortDayText(n.checkOut)}${n.checkOutTime ? `, ${n.checkOutTime}` : ''}`}
+        </span>
       </span>
     </a>
   )

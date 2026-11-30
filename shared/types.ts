@@ -516,6 +516,9 @@ export interface StayDetailsInput {
 export interface StayNights {
   checkIn: string
   checkOut: string
+  // Optional times from the booking, "HH:MM", e.g. check-in from 15:00 and check-out by 11:00
+  checkInTime?: string | null
+  checkOutTime?: string | null
 }
 
 export interface StaysState {

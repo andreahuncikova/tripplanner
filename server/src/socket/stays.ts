@@ -133,7 +133,7 @@ export default function register(socket: AppSocket, { io, sessions, userId }: Ct
       const check = checkStayNights(data.nights, trip);
       if (!check.ok) return reply({ error: check.error });
       // A stay without nights cannot stay booked
-      const nights = check.value ?? { checkIn: null, checkOut: null, booked: false };
+      const nights = check.value ?? { checkIn: null, checkOut: null, checkInTime: null, checkOutTime: null, booked: false };
       const r = await Stay.updateOne({ _id: data.id, groupId: g._id }, nights);
       if (!r.matchedCount) return reply({ error: 'This stay no longer exists' });
       reply({ ok: true });

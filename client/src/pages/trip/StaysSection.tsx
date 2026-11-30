@@ -1,6 +1,6 @@
 import { useId, useState, type FormEvent } from 'react'
 import type { Area, Stay, StayDetailsInput, TripSummary } from '@shared/types'
-import { formatPrice, imageSrc, nightCount, nightsRange, nightsWord, platformName, shortDayText, stayTotal } from './stayFormat'
+import { formatPrice, imageSrc, nightCount, nightsRange, nightsWord, platformName, shortDayText, stayTotal, timesText } from './stayFormat'
 import { uploadFile } from '../../lib/files'
 import { CurrencySelect } from '../../components/CurrencySelect'
 import { addDays, fromKey } from '../../lib/plan'
@@ -201,8 +201,10 @@ function StayItem({ stay: s, areas, me, canRemove, stays, onNights, onDetails }:
             <a href={s.url} target="_blank" rel="noopener noreferrer" className="truncate font-bold text-white hover:text-white hover:underline">{name}</a>
             {details && <span className="truncate text-sm text-white/80">{details}</span>}
           </div>
-          <div className="flex items-center gap-1.5">
-            <div className="min-w-0 flex-1"><NightsButton stay={s} name={name} onPhoto onClick={onNights} /></div>
+          {/* With nights, the nights and their times get a row of their own, so the buttons next to them cannot squeeze
+              them to an icon on a narrow card; Booked, details and remove are under them */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <div className={cn('min-w-0 flex-1', s.nights && 'basis-full')}><NightsButton stay={s} name={name} onPhoto onClick={onNights} /></div>
             {s.nights && <BookedButton stay={s} name={name} onPhoto stays={stays} />}
             <button
               type="button"
@@ -427,11 +429,12 @@ function NightsButton({ stay: s, name, onPhoto, onClick }: { stay: Stay; name: s
   const text = n
     ? [nightsRange(n), nightsWord(nightCount(n)), s.price && formatPrice(stayTotal(s.price, n))].filter(Boolean).join(' · ')
     : 'Choose nights'
+  const label = n && timesText(n) ? `${text}, ${timesText(n)}` : text
   return (
     <button
       type="button"
       onClick={onClick}
-      aria-label={n ? `Nights for ${name}: ${text}. Change` : `Choose nights for ${name}`}
+      aria-label={n ? `Nights for ${name}: ${label}. Change` : `Choose nights for ${name}`}
       className={cn(
         'flex min-h-9 w-full items-center gap-2 rounded-sm px-3.5 text-left text-sm font-semibold',
         onPhoto ? 'border border-white/40 bg-white/15 text-white backdrop-blur-sm hover:bg-white/25'
@@ -442,7 +445,10 @@ function NightsButton({ stay: s, name, onPhoto, onClick }: { stay: Stay; name: s
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" className="shrink-0">
         <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />
       </svg>
-      <span className="truncate">{text}</span>
+      <span className="flex min-w-0 flex-col py-1.5 leading-tight">
+        <span className="truncate">{text}</span>
+        {n && timesText(n) && <span className={cn('truncate text-xs font-medium', onPhoto ? 'text-white/80' : 'text-subtle')}>{timesText(n)}</span>}
+      </span>
     </button>
   )
 }
@@ -453,10 +459,13 @@ function NightsModal({ stay, tripDays, stays, onClose }: {
 }) {
   const [checkIn, setCheckIn] = useState(stay?.nights?.checkIn ?? tripDays?.start ?? '')
   const [checkOut, setCheckOut] = useState(stay?.nights?.checkOut ?? '')
+  // Optional, from the booking: check-in from and check-out by
+  const [checkInTime, setCheckInTime] = useState(stay?.nights?.checkInTime ?? '')
+  const [checkOutTime, setCheckOutTime] = useState(stay?.nights?.checkOutTime ?? '')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const valid = !!checkIn && !!checkOut && checkOut > checkIn
-  const nights = valid ? { checkIn, checkOut } : null
+  const nights = valid ? { checkIn, checkOut, checkInTime: checkInTime || null, checkOutTime: checkOutTime || null } : null
 
   async function save(value: typeof nights) {
     if (!stay || busy) return
@@ -499,6 +508,10 @@ function NightsModal({ stay, tripDays, stays, onClose }: {
             max={tripDays?.end}
             onChange={e => { setCheckOut(e.target.value); setError('') }}
           />
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <Input label="Check-in time" type="time" value={checkInTime} onChange={e => setCheckInTime(e.target.value)} hint="Optional, e.g. from 15:00" />
+          <Input label="Check-out time" type="time" value={checkOutTime} onChange={e => setCheckOutTime(e.target.value)} hint="Optional, e.g. by 11:00" />
         </div>
         {tripDays && <p className="text-sm text-muted">The trip is {nightsRange({ checkIn: tripDays.start, checkOut: tripDays.end })}.</p>}
 

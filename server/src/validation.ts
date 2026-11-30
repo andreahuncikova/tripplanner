@@ -270,7 +270,7 @@ export function checkConfirmDates(range: { start: string; end: string }, start: 
 // null clears the nights again.
 export function checkStayNights(
   nights: unknown, trip: { start: string; end: string } | null,
-): Result<{ checkIn: string; checkOut: string } | null> {
+): Result<{ checkIn: string; checkOut: string; checkInTime: string | null; checkOutTime: string | null } | null> {
   if (nights == null) return { ok: true, value: null };
   const d = (typeof nights === 'object' ? nights : {}) as Record<string, unknown>;
   const checkIn = text(d.checkIn), checkOut = text(d.checkOut);
@@ -278,7 +278,11 @@ export function checkStayNights(
   if (checkOut <= checkIn) return { ok: false, error: 'Check-out must be after check-in' };
   if (dayDiff(checkIn, checkOut) > MAX_TRIP_DAYS) return { ok: false, error: `A stay can be at most ${MAX_TRIP_DAYS} nights` };
   if (trip && (checkIn < trip.start || checkOut > trip.end)) return { ok: false, error: 'The nights must be within the trip dates' };
-  return { ok: true, value: { checkIn, checkOut } };
+  // The times are optional, e.g. "from 15:00" and "by 11:00" from the booking
+  const checkInTime = text(d.checkInTime).trim() || null, checkOutTime = text(d.checkOutTime).trim() || null;
+  const isTime = (t: string | null) => !t || /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
+  if (!isTime(checkInTime) || !isTime(checkOutTime)) return { ok: false, error: 'Please choose a time, or leave it empty' };
+  return { ok: true, value: { checkIn, checkOut, checkInTime, checkOutTime } };
 }
 
 // The details form of a stay (StayDetailsInput). Text is trimmed and may be empty (= none),
