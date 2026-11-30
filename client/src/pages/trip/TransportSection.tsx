@@ -9,6 +9,7 @@ import { cn } from '../../lib/cn'
 import type { TripPlan } from '../../socket/useTripPlan'
 import ExpenseDialog, { type ExpenseDraft } from './budget/ExpenseDialog'
 import { shortDayText } from './stayFormat'
+import EmptyGuide from './EmptyGuide'
 import { byDate, KINDS, kindLabel, route } from './transportFormat'
 
 type TripDays = { start: string; end: string }
@@ -26,7 +27,7 @@ const ICONS: Record<TransportKind, ReactNode> = {
 }
 export const TransportIcon = ({ kind }: { kind: TransportKind }) => <>{ICONS[kind]}</>
 
-// The Transport list on the Stays tab: how the group gets there, around and home. Each ride has a day of the trip,
+// The Transport tab: how the group gets there, around and home. Each ride has a day of the trip,
 // so it also shows in the Itinerary; its price can go into the budget with "Add to budget".
 export function TransportList({ plan, state, tripDays }: { plan: TripPlan; state: TripState; tripDays: TripDays }) {
   const { user } = useAuth()
@@ -40,19 +41,25 @@ export function TransportList({ plan, state, tripDays }: { plan: TripPlan; state
   const inBudget = (t: Transport) => !!t.expenseId && state.expenses.some(e => e._id === t.expenseId)
 
   return (
-    <section aria-labelledby="transport-title" className="mt-4 flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex flex-col">
-          <h2 id="transport-title" className="text-base font-extrabold lg:text-[17px]">Transport</h2>
-          <p className="text-caption text-muted">Flights, trains, buses and cars. Each one shows on its day in the Itinerary.</p>
-        </div>
+    <section aria-labelledby="transport-title" className="flex w-full flex-col gap-4">
+      {/* The tab in the menu already says where we are, so the title is only for screen readers */}
+      <h2 id="transport-title" className="sr-only">Transport</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted">Flights, trains, buses and cars. Each one shows on its day in the Itinerary.</p>
         <Button size="sm" onClick={() => setEditing('new')} className="shrink-0"><PlusIcon />Add transport</Button>
       </div>
 
       {list.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-line-strong p-5 text-sm text-muted">
-          No transport yet. Add how you get there, for example the flight, and who pays for it can add it to the budget.
-        </p>
+        <EmptyGuide
+          icon={<TransportIcon kind="flight" />} label="No transport yet"
+          title="No transport yet."
+          text="Add how the group gets there and around."
+          steps={[
+            { title: 'Add a ride', text: 'Flight, train, bus or car' },
+            { title: 'See it on its day', text: 'In the Itinerary' },
+            { title: 'Add it to the budget', text: 'With its price' },
+          ]}
+        />
       ) : (
         <ul aria-label="Transport" className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           {list.map(t => (

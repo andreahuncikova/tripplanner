@@ -13,13 +13,10 @@ import { useAuth } from '../../auth/useAuth'
 import { Button, Input, Modal, useToast } from '../../components/ui'
 import { cn } from '../../lib/cn'
 import type { TripStays } from '../../socket/useTripStays'
-import type { TripPlan } from '../../socket/useTripPlan'
-import { TransportList } from './TransportSection'
 
 // The Stays tab from the Stays and Desk-Stays mockups: paste a link, sort the stays into areas, like them.
 // "All" shows every stay; an area shows only its own. A new stay goes into the area that is open.
-// Under the stays, the Transport list: flights, trains, buses and cars (TransportSection.tsx).
-export default function StaysSection({ stays, trip, plan }: { stays: TripStays; trip: TripSummary | null; plan: TripPlan }) {
+export default function StaysSection({ stays, trip }: { stays: TripStays; trip: TripSummary | null }) {
   const { user } = useAuth()
   // null: All
   const [areaId, setAreaId] = useState<string | null>(null)
@@ -80,9 +77,6 @@ export default function StaysSection({ stays, trip, plan }: { stays: TripStays; 
         </ul>
       )}
       {shown.some(s => s.cityCredit === 'osm') && <OsmCredit className="text-muted" />}
-
-      {/* How the group gets there and around; it needs the trip's days, like the nights */}
-      {tripDays && plan.state && <TransportList plan={plan} state={plan.state} tripDays={tripDays} />}
 
       <AreasModal open={areasOpen} onClose={() => setAreasOpen(false)} stays={stays} onAdded={setAreaId} />
       {/* The key opens it fresh for each stay, with that stay's nights filled in */}

@@ -5,6 +5,8 @@ import ItineraryView from './itinerary/ItinerarySection'
 import StaysView from './StaysSection'
 import PlanView from './plan/PlanSection'
 import BudgetView from './budget/BudgetSection'
+import { TransportList } from './TransportSection'
+import { addDays } from '../../lib/plan'
 import { useTripOutlet } from './tripOutlet'
 
 // The trip's sections, each given what it needs from TripLayout (tripOutlet.ts)
@@ -13,8 +15,8 @@ export function PlanSection() {
   return <PlanView plan={plan} />
 }
 export function StaysSection() {
-  const { stays, trip, plan } = useTripOutlet()
-  return <StaysView stays={stays} trip={trip} plan={plan} />
+  const { stays, trip } = useTripOutlet()
+  return <StaysView stays={stays} trip={trip} />
 }
 export function ItinerarySection() {
   const { plan, stays } = useTripOutlet()
@@ -35,6 +37,15 @@ export function TripIndex() {
     navigate(`${pathname.replace(/\/$/, '')}/${phase === 'done' ? 'itinerary' : 'plan'}`, { replace: true })
   }, [phase, pathname, navigate])
   return null
+}
+// The Transport tab: flights, trains, buses and cars on the days of the trip. Like Stays, it opens once the trip
+// has dates, so the rides can only be on days of the trip.
+export function TransportSection() {
+  const { plan } = useTripOutlet()
+  const s = plan.state
+  if (!s) return <p className="text-muted">Loading transport…</p>
+  if (!s.finalDate || !s.tripDuration) return <p className="rounded-lg bg-white p-4 text-sm text-subtle">Transport opens when the group has agreed on the dates.</p>
+  return <TransportList plan={plan} state={s} tripDays={{ start: s.finalDate, end: addDays(s.finalDate, s.tripDuration - 1) }} />
 }
 export function BudgetSection() {
   const { plan } = useTripOutlet()

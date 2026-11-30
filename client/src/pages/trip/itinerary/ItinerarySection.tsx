@@ -44,7 +44,7 @@ export default function ItinerarySection({ plan, stays }: { plan: TripPlan; stay
   const ridesOn = (d: string) => byDate((state.transports ?? []).filter(t => t.date === d))
 
   return (
-    <section aria-labelledby="itinerary-title" className="flex w-full flex-col gap-6">
+    <section aria-labelledby="itinerary-title" className="flex w-full flex-1 flex-col gap-6 lg:min-h-0">
       {/* The tab in the menu already says where we are, so the title is only for screen readers */}
       <h2 id="itinerary-title" className="sr-only">Itinerary</h2>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
@@ -65,9 +65,12 @@ export default function ItinerarySection({ plan, stays }: { plan: TripPlan; stay
         )}
       </div>
 
-      <div className="flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-10 xl:grid-cols-[minmax(0,1fr)_26rem]">
+      {/* Computer: as high as the window that is left. A long trip scrolls in the calendar, a busy day in its card. */}
+      <div className="flex flex-col gap-8 lg:grid lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[minmax(0,1fr)] lg:items-start lg:gap-10 xl:grid-cols-[minmax(0,1fr)_26rem]">
         {trip ? (
-          <Calendar trip={trip} days={days} day={day!} cover={cover!} activitiesOn={on} ridesOn={ridesOn} onPick={setPicked} />
+          <div className="relative lg:max-h-full lg:overflow-y-auto">
+            <Calendar trip={trip} days={days} day={day!} cover={cover!} activitiesOn={on} ridesOn={ridesOn} onPick={setPicked} />
+          </div>
         ) : (
           <div className="flex flex-col items-start gap-1.5 rounded-lg border border-dashed border-line-strong px-5 py-4.5">
             <p className="font-bold">The days appear once the trip has dates.</p>
@@ -76,21 +79,25 @@ export default function ItinerarySection({ plan, stays }: { plan: TripPlan; stay
           </div>
         )}
 
-        <aside className="flex flex-col gap-6 lg:sticky lg:top-6">
+        <aside className="flex flex-col gap-6 lg:max-h-full lg:min-h-0">
           {trip && (
             // A dark card like the nights card on the Stays tab, in the blue of the day picked in the calendar
-            <section aria-labelledby="day-title" className="flex flex-col gap-4 rounded-xl bg-sommet p-4 text-white lg:p-5">
+            <section aria-labelledby="day-title" className="flex flex-col gap-4 rounded-xl bg-sommet p-4 text-white lg:min-h-0 lg:p-5">
               <div className="flex items-baseline justify-between gap-3">
                 <h3 id="day-title" className="text-lg font-extrabold">{dayLabel(day!)}</h3>
                 <span className="shrink-0 text-sm font-semibold text-white/70">Day {days.indexOf(day!) + 1} of {days.length}</span>
               </div>
-              <NightStay day={day!} trip={trip} stays={stays.stays} />
-              {ridesOn(day!).length > 0 && (
-                <ol aria-label={`Transport on ${dayLabel(day!)}`} className="flex flex-col gap-2">
-                  {ridesOn(day!).map(t => <li key={t._id}><TransportOnDay transport={t} /></li>)}
-                </ol>
-              )}
-              <DayActivities day={day!} activities={on(day!)} canChange={canChange} author={author} onEdit={setEditing} />
+              {/* The date stays on top and "Add to this day" at the bottom; a busy day scrolls in between. relative keeps the
+                  hidden screen-reader texts inside the scrolling box, so they do not make the whole page longer. */}
+              <div className="relative flex flex-col gap-4 lg:-mr-2 lg:min-h-0 lg:overflow-y-auto lg:pr-2 lg:[scrollbar-color:rgb(255_255_255/0.28)_transparent] lg:[scrollbar-width:thin]">
+                <NightStay day={day!} trip={trip} stays={stays.stays} />
+                {ridesOn(day!).length > 0 && (
+                  <ol aria-label={`Transport on ${dayLabel(day!)}`} className="flex flex-col gap-2">
+                    {ridesOn(day!).map(t => <li key={t._id}><TransportOnDay transport={t} /></li>)}
+                  </ol>
+                )}
+                <DayActivities day={day!} activities={on(day!)} canChange={canChange} author={author} onEdit={setEditing} />
+              </div>
               <button
                 type="button"
                 onClick={() => setEditing(day!)}
@@ -102,7 +109,7 @@ export default function ItinerarySection({ plan, stays }: { plan: TripPlan; stay
           )}
 
           {ideas.length > 0 && (
-            <section aria-labelledby="ideas-title" className="flex flex-col gap-3">
+            <section aria-labelledby="ideas-title" className="relative flex flex-col gap-3 lg:min-h-0 lg:overflow-y-auto">
               <h3 id="ideas-title" className="text-2xs font-extrabold tracking-wider text-muted uppercase">Ideas without a day</h3>
               <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-1">
                 {ideas.map(a => <li key={a._id} className="flex">{card(a)}</li>)}

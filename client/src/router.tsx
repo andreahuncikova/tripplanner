@@ -14,7 +14,7 @@ import ResetPassword from './pages/ResetPassword'
 import UiGallery from './pages/UiGallery'
 import TripLayout from './pages/trip/TripLayout'
 import TripSettings from './pages/trip/TripSettings'
-import { BudgetSection, ChatSection, ItinerarySection, PlanSection, StaysSection, TripIndex } from './pages/trip/sections'
+import { BudgetSection, ChatSection, ItinerarySection, PlanSection, StaysSection, TransportSection, TripIndex } from './pages/trip/sections'
 
 // Every page of the app. App wraps them all and renders the current one in its <Outlet />.
 export const router = createBrowserRouter([
@@ -51,6 +51,7 @@ export const router = createBrowserRouter([
                   { index: true,       element: <TripIndex /> },
                   { path: 'plan',      element: <PlanSection /> },
                   { path: 'stays',     element: <StaysSection /> },
+                  { path: 'transport', element: <TransportSection /> },
                   { path: 'itinerary', element: <ItinerarySection /> },
                   { path: 'budget',    element: <BudgetSection /> },
                   { path: 'chat',      element: <ChatSection /> },

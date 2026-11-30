@@ -6,7 +6,7 @@ import { useTripChat } from '../../socket/useTripChat'
 import { useTripPlan } from '../../socket/useTripPlan'
 import { useTripStays } from '../../socket/useTripStays'
 import {
-  BackIcon, BudgetIcon, ChatIcon, ChevronDownIcon, CloseIcon, InviteIcon, ItineraryIcon, LockIcon, MoreIcon, PlanIcon, StaysIcon,
+  BackIcon, BudgetIcon, TransportIcon, ChatIcon, ChevronDownIcon, CloseIcon, InviteIcon, ItineraryIcon, LockIcon, MoreIcon, PlanIcon, StaysIcon,
 } from '../../components/layout/icons'
 import { AvatarGroup } from '../../components/ui'
 import ChatPanel from './ChatPanel'
@@ -19,6 +19,7 @@ import { useTripSummary } from './useTripSummary'
 const sections = [
   { path: 'plan', label: 'Plan', icon: PlanIcon, afterDates: false },
   { path: 'stays', label: 'Stays', icon: StaysIcon, afterDates: true },
+  { path: 'transport', label: 'Transport', icon: TransportIcon, afterDates: true },
   { path: 'itinerary', label: 'Itinerary', icon: ItineraryIcon, afterDates: true },
   { path: 'budget', label: 'Budget', icon: BudgetIcon, afterDates: true },
 ]
@@ -37,6 +38,9 @@ export default function TripLayout() {
   // The Plan tab fills the window, so its last row (Confirm, Go back a step) is always at the bottom.
   // On a computer it fills it exactly, and long lists scroll inside it (PlanSection).
   const onPlanTab = useMatch('/trips/:tripId/plan') !== null
+  // On a computer the Plan and the Itinerary fill the window: their lists scroll inside the page, not the whole page
+  const onItineraryTab = useMatch('/trips/:tripId/itinerary') !== null
+  const fillsWindow = onPlanTab || onItineraryTab
 
   // Live updates for this trip (it also opens the trip on the socket). The chat lives here and not in ChatPanel,
   // so nothing is missed while the chat window is closed or another tab is open.
@@ -51,7 +55,7 @@ export default function TripLayout() {
   const locked = (s: (typeof sections)[number]) => planning && s.afterDates
 
   return (
-    <div className={cn('flex flex-col pb-24 lg:min-h-dvh lg:pb-0', onChatTab ? 'h-dvh lg:h-auto' : 'min-h-dvh', onPlanTab && 'lg:h-dvh lg:min-h-0')}>
+    <div className={cn('flex flex-col pb-24 lg:min-h-dvh lg:pb-0', onChatTab ? 'h-dvh lg:h-auto' : 'min-h-dvh', fillsWindow && 'lg:h-dvh lg:min-h-0')}>
       {/* Desktop: on the page itself; the countdown to the trip on the left, the sections as a switch
           in the space between them, the people and actions on the right. The middle column takes only the space that is
           left, so the switch can never run under the people when a trip has many members. The trip's name, place and
@@ -73,6 +77,8 @@ export default function TripLayout() {
           )}
         </div>
 
+        {/* Five sections: on a laptop the icons are left out and the padding is smaller, so the switch fits between the
+            countdown and the people; on a wide screen they come back */}
         <nav aria-label="Trip sections" className="hidden h-10 gap-1 justify-self-center rounded-md bg-white p-1 shadow-card lg:flex">
           {sections.map(s => locked(s) ? (
             <span
@@ -80,7 +86,7 @@ export default function TripLayout() {
               role="link"
               aria-disabled="true"
               title={LOCKED}
-              className="flex cursor-not-allowed items-center gap-2 rounded-sm px-4 text-sm whitespace-nowrap text-faint [&_svg]:size-4 xl:px-5"
+              className="flex cursor-not-allowed items-center gap-2 rounded-sm px-3 text-sm whitespace-nowrap text-faint [&_svg]:size-4 [&>svg:first-child]:hidden xl:px-4 xl:[&>svg:first-child]:block 2xl:px-5"
             >
               <s.icon />{s.label}<span className="sr-only">, {LOCKED.toLowerCase()}</span><LockIcon />
             </span>
@@ -89,7 +95,7 @@ export default function TripLayout() {
               key={s.path}
               to={s.path}
               className={({ isActive }) => cn(
-                'flex items-center gap-2 rounded-sm px-4 text-sm whitespace-nowrap transition-colors [&_svg]:size-4 xl:px-5',
+                'flex items-center gap-2 rounded-sm px-3 text-sm whitespace-nowrap transition-colors [&_svg]:size-4 [&>svg:first-child]:hidden xl:px-4 xl:[&>svg:first-child]:block 2xl:px-5',
                 isActive ? 'bg-sommet font-semibold text-white [&_svg]:text-ciel' : 'font-medium text-subtle hover:bg-canvas hover:text-roche',
               )}
             >
@@ -114,24 +120,24 @@ export default function TripLayout() {
         </div>
       </header>
 
-      <main className={cn('flex-1 lg:px-12 lg:pt-5 lg:pb-7 xl:px-16', onChatTab ? 'flex min-h-0 flex-col lg:block' : 'px-6 py-4 lg:pb-10', onPlanTab && 'flex flex-col lg:min-h-0 lg:overflow-y-auto')}>
+      <main className={cn('flex-1 lg:px-12 lg:pt-5 lg:pb-7 xl:px-16', onChatTab ? 'flex min-h-0 flex-col lg:block' : 'px-6 py-4 lg:pb-10', fillsWindow && 'flex flex-col lg:min-h-0 lg:overflow-y-auto')}>
         <Outlet context={{ chat, plan, stays, trip } satisfies TripOutlet} />
       </main>
 
       {/* Phones: the sections and the chat as tabs at the bottom. */}
       <nav aria-label="Trip" className="fixed inset-x-0 bottom-0 z-20 flex justify-around border-t border-line-strong bg-white px-2 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] lg:hidden">
         {[...sections, { path: 'chat', label: 'Chat', icon: ChatIcon, afterDates: false }].map(s => locked(s) ? (
-          <span key={s.path} role="link" aria-disabled="true" title={LOCKED} className="relative flex min-w-16 flex-col items-center gap-0.75 p-1 text-2xs font-semibold text-faint">
+          <span key={s.path} role="link" aria-disabled="true" title={LOCKED} className="relative flex min-w-0 flex-1 flex-col items-center gap-0.75 p-1 text-2xs font-semibold text-faint">
             <s.icon />
             {s.label}<span className="sr-only">, {LOCKED.toLowerCase()}</span>
-            <span aria-hidden="true" className="absolute top-0 right-3 [&_svg]:size-3"><LockIcon /></span>
+            <span aria-hidden="true" className="absolute top-0 right-[calc(50%-1.25rem)] [&_svg]:size-3"><LockIcon /></span>
           </span>
         ) : (
           <NavLink
             key={s.path}
             to={s.path}
             className={({ isActive }) => cn(
-              'flex min-w-16 flex-col items-center gap-0.75 p-1 text-2xs',
+              'flex min-w-0 flex-1 flex-col items-center gap-0.75 p-1 text-2xs',
               isActive ? 'font-bold text-sommet' : 'font-semibold text-muted hover:text-roche',
             )}
           >
