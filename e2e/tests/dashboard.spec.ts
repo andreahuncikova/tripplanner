@@ -6,7 +6,8 @@ async function signUp(page: Page) {
   await page.goto('/login?mode=signup')
   await page.getByLabel('Your name').fill('Noa')
   await page.getByLabel('Email').fill(newEmail())
-  await page.getByLabel('Password').fill('password1')
+  await page.getByLabel('Password', { exact: true }).fill('password1')
+  await page.getByLabel('Repeat password').fill('password1')
   await page.getByRole('button', { name: 'Create account' }).click()
   await expect(page).toHaveURL(/\/dashboard$/)
 }

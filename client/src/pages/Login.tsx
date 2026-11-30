@@ -22,6 +22,8 @@ export default function Login() {
   const [params, setParams] = useSearchParams()
   const mode: Mode = params.get('mode') === 'signup' ? 'signup' : params.get('mode') === 'forgot' ? 'forgot' : 'login'
   const [password, setPassword] = useState('')
+  // Sign-up asks for the password twice, so a typo cannot lock the new user out of the account
+  const [repeat, setRepeat] = useState('')
   // Kept when switching to "Forgot password?", so the e-mail does not have to be typed again
   const [email, setEmail] = useState('')
   // The address the link was sent to, after "Send me a link"
@@ -44,6 +46,7 @@ export default function Login() {
     e.preventDefault()
     const form = new FormData(e.currentTarget)
     setError('')
+    if (mode === 'signup' && password !== repeat) return setError('The two passwords are not the same')
     setBusy(true)
     try {
       if (mode === 'forgot') {
@@ -121,6 +124,21 @@ export default function Login() {
               hint={mode === 'signup' ? `${longEnough ? '✓ ' : ''}At least ${PASSWORD_MIN} characters` : undefined}
               hintTone={longEnough ? 'success' : 'muted'}
             />}
+            {mode === 'signup' && (
+              <Input
+                label="Repeat password"
+                name="repeat"
+                type="password"
+                autoComplete="new-password"
+                required
+                value={repeat}
+                onChange={e => setRepeat(e.target.value)}
+                // Only once the second one is as long as the first, so it does not complain while the user is still typing
+                error={repeat && repeat.length >= password.length && repeat !== password ? 'The passwords are not the same' : undefined}
+                hint={repeat && repeat === password ? '✓ The same' : undefined}
+                hintTone="success"
+              />
+            )}
             {mode === 'login' && (
               <button type="button" onClick={() => switchMode('forgot')} className="-mt-2 self-end text-sm font-bold text-sommet hover:text-sommet-dark">
                 Forgot password?

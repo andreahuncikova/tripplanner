@@ -7,7 +7,8 @@ async function signUp(page: Page, name: string, email: string, password: string)
   await page.goto('/login?mode=signup')
   await page.getByLabel('Your name').fill(name)
   await page.getByLabel('Email').fill(email)
-  await page.getByLabel('Password').fill(password)
+  await page.getByLabel('Password', { exact: true }).fill(password)
+  await page.getByLabel('Repeat password').fill(password)
   await page.getByRole('button', { name: 'Create account' }).click()
 }
 
@@ -30,7 +31,7 @@ test('a user can log out and log in again', async ({ page }) => {
   await expect(page).toHaveURL(/\/login/)
 
   await page.getByLabel('Email').fill(email)
-  await page.getByLabel('Password').fill('password1')
+  await page.getByLabel('Password', { exact: true }).fill('password1')
   await page.getByRole('button', { name: 'Log in', exact: true }).click()
 
   await expect(page).toHaveURL(/\/dashboard$/)
@@ -44,7 +45,7 @@ test('a wrong password shows an error and keeps the user on the log-in page', as
 
   await page.goto('/login')
   await page.getByLabel('Email').fill(email)
-  await page.getByLabel('Password').fill('wrong-password')
+  await page.getByLabel('Password', { exact: true }).fill('wrong-password')
   await page.getByRole('button', { name: 'Log in', exact: true }).click()
 
   await expect(page.getByRole('alert')).toHaveText('Incorrect email or password')
@@ -53,7 +54,7 @@ test('a wrong password shows an error and keeps the user on the log-in page', as
 
 test('sign-up needs a password of at least 8 characters', async ({ page }) => {
   await page.goto('/login?mode=signup')
-  const password = page.getByLabel('Password')
+  const password = page.getByLabel('Password', { exact: true })
   const hint = page.getByText(/At least 8 characters/)
 
   await password.fill('1234567')
@@ -77,9 +78,31 @@ test('a page that needs log-in sends a visitor to the log-in page and back', asy
   await page.getByRole('tab', { name: 'Sign up' }).click()
   await page.getByLabel('Your name').fill('Lea')
   await page.getByLabel('Email').fill(newEmail())
-  await page.getByLabel('Password').fill('password1')
+  await page.getByLabel('Password', { exact: true }).fill('password1')
+  await page.getByLabel('Repeat password').fill('password1')
   await page.getByRole('button', { name: 'Create account' }).click()
 
   await expect(page).toHaveURL(/\/join\?code=A3BF92C1$/)
   await expect(page.getByLabel('Trip code')).toHaveValue('A3BF92C1')
+})
+
+test('sign-up asks for the password twice, so a typo cannot lock the user out', async ({ page }) => {
+  await page.goto('/login?mode=signup')
+  await page.getByLabel('Your name').fill('Ana')
+  await page.getByLabel('Email').fill(newEmail())
+  await page.getByLabel('Password', { exact: true }).fill('password1')
+  const repeat = page.getByLabel('Repeat password')
+  // While the second one is shorter it does not complain yet
+  await repeat.fill('passw')
+  await expect(page.getByText('The passwords are not the same')).toHaveCount(0)
+  await repeat.fill('passwrod1')
+  await expect(page.getByText('The passwords are not the same')).toBeVisible()
+  await page.getByRole('button', { name: 'Create account' }).click()
+  await expect(page.getByRole('alert').filter({ hasText: 'The two passwords are not the same' })).toBeVisible()
+  await expect(page).toHaveURL(/\/login\?mode=signup/)
+
+  await repeat.fill('password1')
+  await expect(page.getByText('✓ The same')).toBeVisible()
+  await page.getByRole('button', { name: 'Create account' }).click()
+  await expect(page).toHaveURL(/\/dashboard$/)
 })
