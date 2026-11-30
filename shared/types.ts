@@ -115,6 +115,10 @@ export interface Activity {
   // Optional place on the trip calendar: a day of the trip and a time, "HH:MM". Without a day it is an idea for later.
   calDate?: string
   calTime?: string
+  // Optional end: the day it ends (the same day or later) and the time, e.g. a cruise from 17:00 until 07:00 the next day.
+  // An activity over several days shows on each of them.
+  endDate?: string | null
+  endTime?: string | null
   place?: string              // where, e.g. "Tegallalang rice terraces"
   note?: string
   createdAt: string
@@ -226,6 +230,8 @@ export interface ActivityInput {
   text: string
   calDate?: string
   calTime?: string
+  endDate?: string
+  endTime?: string
   place?: string
   note?: string
 }

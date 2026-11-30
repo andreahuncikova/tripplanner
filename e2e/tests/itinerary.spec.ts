@@ -97,3 +97,42 @@ test('the stay for each night shows on its day', async ({ browser }) => {
   await expect(mia.getByRole('link', { name: /No stay for this night yet/ })).toBeVisible()
   await expect(mia.getByRole('link', { name: 'No stay booked for 14 – 15 Mar (1 night) Choose' })).toBeVisible()
 })
+
+test('an activity can end on a later day and then shows on each of its days', async ({ browser }) => {
+  const { mia, theo, code } = await tripWithDates(browser)
+  await mia.goto(`/trips/${code}/itinerary`)
+  await theo.goto(`/trips/${code}/itinerary`)
+
+  await mia.getByRole('button', { name: 'Add to this day' }).click()
+  const dialog = mia.getByRole('dialog', { name: 'Add activity' })
+  await dialog.getByLabel('What').fill('Night cruise')
+  await dialog.getByLabel('Time', { exact: true }).fill('17:00')
+  // An end before the start is refused with the reason
+  await dialog.getByLabel('Until').selectOption({ label: 'The same day' })
+  await dialog.getByLabel('Ends at').fill('16:00')
+  await dialog.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(dialog.getByRole('alert')).toContainText('It cannot end before it starts')
+  await dialog.getByLabel('Until').selectOption({ label: 'Day 2 · 13 Mar' })
+  await dialog.getByLabel('Ends at').fill('07:00')
+  await dialog.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(dialog).toBeHidden()
+
+  // Theo sees it on the first day with its end, and on the second day as still going on
+  await expect(theo.getByRole('list', { name: 'Activities on Friday 12 March' })).toContainText(/17:00\s*Night cruise\s*until 13 Mar, 07:00/)
+  await theo.getByRole('group', { name: 'Days of the trip' }).getByRole('button', { name: /^Saturday 13 March/ }).click()
+  await expect(theo.getByRole('list', { name: 'Activities on Saturday 13 March' })).toContainText(/…\s*Night cruise\s*continues · until 07:00/)
+  // Not on the third day
+  await theo.getByRole('group', { name: 'Days of the trip' }).getByRole('button', { name: /^Sunday 14 March/ }).click()
+  await expect(theo.getByText('Nothing planned for this day yet.')).toBeVisible()
+
+  // The end is kept when it is changed, and can be taken away again
+  await mia.getByRole('button', { name: 'Change Night cruise' }).click()
+  const edit = mia.getByRole('dialog', { name: 'Change activity' })
+  await expect(edit.getByLabel('Until')).toHaveValue('2027-03-13')
+  await expect(edit.getByLabel('Ends at')).toHaveValue('07:00')
+  await edit.getByLabel('Until').selectOption({ label: 'No end time' })
+  await edit.getByRole('button', { name: 'Save' }).click()
+  await expect(edit).toBeHidden()
+  await theo.getByRole('group', { name: 'Days of the trip' }).getByRole('button', { name: /^Saturday 13 March/ }).click()
+  await expect(theo.getByText('Nothing planned for this day yet.')).toBeVisible()
+})

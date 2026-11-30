@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import type { Activity, Member, Stay, Transport } from '@shared/types'
 import { TransportIcon, TransportOnDay } from '../TransportSection'
@@ -39,7 +39,8 @@ export default function ItinerarySection({ plan, stays }: { plan: TripPlan; stay
   const card = (a: Activity) => (
     <ActivityCard activity={a} author={author(a)} canChange={canChange(a)} onEdit={() => setEditing(a)} />
   )
-  const on = (d: string) => sortByTime(state.activities.filter(a => a.calDate === d))
+  // An activity over several days (a night cruise until the next morning) is on each of its days
+  const on = (d: string) => sortByTime(state.activities.filter(a => isOn(a, d)), d)
   // The flights, trains, buses and cars of a day, from the Stays tab; they come before the activities
   const ridesOn = (d: string) => byDate((state.transports ?? []).filter(t => t.date === d))
 
@@ -131,7 +132,23 @@ export default function ItinerarySection({ plan, stays }: { plan: TripPlan; stay
 }
 
 // In order of time; activities without a time come last, in the order they were added
-const sortByTime = (list: Activity[]) => [...list].sort((a, b) => (a.calTime || '99:99').localeCompare(b.calTime || '99:99'))
+// On a later day of a longer activity, it is already going on in the morning, so it comes first
+const sortByTime = (list: Activity[], day: string) => {
+  const key = (a: Activity) => (a.calDate !== day ? '00:00' : a.calTime || '99:99')
+  return [...list].sort((a, b) => key(a).localeCompare(key(b)))
+}
+
+// The activity is on this day: it starts on it, or it started earlier and ends on it or later
+const isOn = (a: Activity, day: string) => a.calDate === day || (!!a.calDate && !!a.endDate && a.calDate < day && a.endDate >= day)
+
+// When it ends, as seen on one of its days: "until 21:30" the same day, "until 13 Dec, 07:00" on the first of several days,
+// and "continues · until 07:00" on a later one. Nothing when it has no end.
+function untilText(a: Activity, day: string) {
+  if (!a.endDate) return ''
+  const at = a.endTime ? `, ${a.endTime}` : ''
+  const until = a.endDate === day ? (a.endTime ? `until ${a.endTime}` : 'ends today') : `until ${shortDayText(a.endDate)}${at}`
+  return a.calDate === day ? until : `continues · ${until}`
+}
 
 // "13 – 15 Jun (2 nights)", as in the Stays tab
 const gapText = (r: DayRange) => {
@@ -216,7 +233,11 @@ function Calendar({ trip, days, day, cover, activitiesOn, ridesOn, onPick }: {
                 {list.slice(0, rides.length ? 1 : 2).map(a => (
                   <span key={a._id} className="flex min-w-0 flex-col leading-tight">
                     <span className={cn('truncate text-xs font-bold', active ? 'text-white' : 'text-roche')}>{a.text}</span>
-                    {a.calTime && <span className={cn('text-2xs tabular-nums', active ? 'text-white/70' : 'text-muted')}>{a.calTime}</span>}
+                    {(a.calDate === d ? a.calTime : a.endDate === d && a.endTime ? `until ${a.endTime}` : '') && (
+                      <span className={cn('text-2xs tabular-nums', active ? 'text-white/70' : 'text-muted')}>
+                        {a.calDate === d ? a.calTime : `until ${a.endTime}`}
+                      </span>
+                    )}
                   </span>
                 ))}
                 {rides.length + list.length > 2 && <span className={cn('text-2xs font-bold underline', active ? 'text-ciel' : 'text-sommet')}>+ {rides.length + list.length - 2} more</span>}
@@ -282,11 +303,13 @@ function DayActivities({ day, activities, canChange, author, onEdit }: {
     <ol aria-label={`Activities on ${dayLabel(day)}`} className="flex flex-col gap-2">
       {activities.map(a => (
         <li key={a._id} className="group flex items-start gap-3 rounded-xl bg-white/6 py-3 pr-2 pl-3.5">
-          <span className={cn('w-11 shrink-0 pt-px text-sm font-bold tabular-nums', a.calTime ? 'text-ciel' : 'text-white/35')}>
-            {a.calTime || '—'}
+          {/* On a later day of a longer activity it is already going on, so there is no start time */}
+          <span className={cn('w-11 shrink-0 pt-px text-sm font-bold tabular-nums', a.calDate === day && a.calTime ? 'text-ciel' : 'text-white/35')}>
+            {a.calDate === day ? a.calTime || '—' : '…'}
           </span>
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <strong className="wrap-anywhere">{a.text}</strong>
+            {untilText(a, day) && <span className="text-sm text-white/70">{untilText(a, day)}</span>}
             {a.place && (
               <a href={mapsLink(a.place)} target="_blank" rel="noopener noreferrer" className="flex w-fit items-center gap-1 text-sm font-semibold text-ciel wrap-anywhere hover:text-white">
                 <PinIcon />{a.place}
@@ -370,6 +393,13 @@ function ActivityModal({ editing, days, plan, onClose }: {
   const [text, setText] = useState(old?.text ?? '')
   const [calDate, setCalDate] = useState(old ? old.calDate ?? '' : typeof editing === 'string' ? editing : '')
   const [calTime, setCalTime] = useState(old?.calTime ?? '')
+  // Optional end: the same day or a later one, and a time
+  const [endDate, setEndDate] = useState(old?.endDate ?? '')
+  const [endTime, setEndTime] = useState(old?.endTime ?? '')
+  const untilId = useId()
+  // The end can only be on the start day or later; a new start day after it clears it
+  const endDays = calDate ? days.filter(d => d >= calDate) : []
+  const end = endDays.includes(endDate) ? endDate : ''
   const [place, setPlace] = useState(old?.place ?? '')
   const [note, setNote] = useState(old?.note ?? '')
   const [error, setError] = useState('')
@@ -387,7 +417,10 @@ function ActivityModal({ editing, days, plan, onClose }: {
   function submit(e: FormEvent) {
     e.preventDefault()
     if (!text.trim() || busy) return
-    const input = { text, calDate: calDate || undefined, calTime: calDate && calTime ? calTime : undefined, place, note }
+    const input = {
+      text, calDate: calDate || undefined, calTime: calDate && calTime ? calTime : undefined,
+      endDate: end || undefined, endTime: end && endTime ? endTime : undefined, place, note,
+    }
     run(() => (old ? plan.editActivity(old._id, input) : plan.addActivity(input)))
   }
 
@@ -407,6 +440,21 @@ function ActivityModal({ editing, days, plan, onClose }: {
             </span>
           </label>
           <Input label="Time" type="time" value={calTime} disabled={!calDate} onChange={e => setCalTime(e.target.value)} className="disabled:bg-canvas disabled:text-faint" />
+        </div>
+        {/* For something that lasts longer, also into the next day, e.g. a night cruise from 17:00 until 07:00 */}
+        <div className="grid grid-cols-[1fr_8.5rem] gap-3">
+          {/* The label is not wrapped around the list, so its options ("Day 2 · …") are not read as part of the "Day" label */}
+          <div className="flex min-w-0 flex-col gap-2">
+            <label htmlFor={untilId} className="text-sm font-bold">Until</label>
+            <span className="relative">
+              <select id={untilId} value={end} disabled={!calDate} onChange={e => setEndDate(e.target.value)} className={cn(field, 'appearance-none pr-10 disabled:bg-canvas disabled:text-faint')}>
+                <option value="">No end time</option>
+                {endDays.map(d => <option key={d} value={d}>{d === calDate ? 'The same day' : `Day ${days.indexOf(d) + 1} · ${shortDayText(d)}`}</option>)}
+              </select>
+              <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-subtle"><ChevronDownIcon /></span>
+            </span>
+          </div>
+          <Input label="Ends at" type="time" value={endTime} disabled={!end} onChange={e => setEndTime(e.target.value)} className="disabled:bg-canvas disabled:text-faint" />
         </div>
         <Input label="Place" placeholder="e.g. Tegallalang rice terraces" maxLength={120} value={place} onChange={e => setPlace(e.target.value)} />
         <label className="flex flex-col gap-2">

@@ -312,12 +312,30 @@ describe('checkActivity', () => {
 
   it('takes an activity with a day, time, place and note', () => {
     expect(checkActivity({ text: ' Dinner  in Ubud ', calDate: '2027-03-12', calTime: '19:30', place: 'Locavore', note: 'Book a table' }, trip))
-      .toEqual({ ok: true, value: { text: 'Dinner in Ubud', calDate: '2027-03-12', calTime: '19:30', place: 'Locavore', note: 'Book a table' } });
+      .toEqual({ ok: true, value: { text: 'Dinner in Ubud', calDate: '2027-03-12', calTime: '19:30', endDate: null, endTime: null, place: 'Locavore', note: 'Book a table' } });
   });
 
   it('keeps an activity without a day as an idea, and drops its time', () => {
     expect(checkActivity({ text: 'Rafting', calTime: '10:00' }, trip))
-      .toEqual({ ok: true, value: { text: 'Rafting', calDate: null, calTime: null, place: null, note: null } });
+      .toEqual({ ok: true, value: { text: 'Rafting', calDate: null, calTime: null, endDate: null, endTime: null, place: null, note: null } });
+  });
+
+  it('takes an end on a later day, or a time later the same day', () => {
+    const cruise = checkActivity({ text: 'Night cruise', calDate: '2027-03-12', calTime: '17:00', endDate: '2027-03-13', endTime: '07:00' }, trip);
+    expect(cruise).toMatchObject({ ok: true, value: { endDate: '2027-03-13', endTime: '07:00' } });
+    // A time without an end day ends the same day
+    expect(checkActivity({ text: 'Dinner', calDate: '2027-03-12', calTime: '19:00', endTime: '21:30' }, trip))
+      .toMatchObject({ ok: true, value: { endDate: '2027-03-12', endTime: '21:30' } });
+    // The same day without a time, or an end without a start day, says nothing
+    expect(checkActivity({ text: 'A', calDate: '2027-03-12', endDate: '2027-03-12' }, trip)).toMatchObject({ ok: true, value: { endDate: null, endTime: null } });
+    expect(checkActivity({ text: 'A', endDate: '2027-03-13', endTime: '07:00' }, trip)).toMatchObject({ ok: true, value: { endDate: null, endTime: null } });
+  });
+
+  it('refuses an end before the start or after the trip', () => {
+    expect(checkActivity({ text: 'A', calDate: '2027-03-13', endDate: '2027-03-12' }, trip)).toEqual({ ok: false, error: 'It cannot end before it starts' });
+    expect(checkActivity({ text: 'A', calDate: '2027-03-12', calTime: '17:00', endTime: '16:00' }, trip)).toEqual({ ok: false, error: 'It cannot end before it starts' });
+    expect(checkActivity({ text: 'A', calDate: '2027-03-12', endDate: '2027-03-18' }, trip)).toEqual({ ok: false, error: 'Please choose a day of the trip for the end' });
+    expect(checkActivity({ text: 'A', calDate: '2027-03-12', endDate: '2027-03-13', endTime: '25:00' }, trip).ok).toBe(false);
   });
 
   it('needs a text, a day of the trip and a real time', () => {

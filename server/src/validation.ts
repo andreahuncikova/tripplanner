@@ -360,7 +360,9 @@ export function checkStayDetails(body: unknown): Result<CheckedStayDetails> {
 const ACTIVITY_TEXT_MAX = 80;
 const ACTIVITY_PLACE_MAX = 120;
 const ACTIVITY_NOTE_MAX = 500;
-export interface CheckedActivity { text: string; calDate: string | null; calTime: string | null; place: string | null; note: string | null }
+export interface CheckedActivity {
+  text: string; calDate: string | null; calTime: string | null; endDate: string | null; endTime: string | null; place: string | null; note: string | null
+}
 export function checkActivity(body: unknown, trip: { start: string; end: string } | null): Result<CheckedActivity> {
   const b = (body ?? {}) as Record<string, unknown>;
   const one = (v: unknown) => text(v).trim().replace(/\s+/g, ' ');
@@ -375,8 +377,23 @@ export function checkActivity(body: unknown, trip: { start: string; end: string 
     return { ok: false, error: 'Please choose a day of the trip' };
   }
   const calTime = text(b.calTime).trim() || null;
-  if (calTime && !/^([01]\d|2[0-3]):[0-5]\d$/.test(calTime)) return { ok: false, error: 'Please choose a time' };
-  return { ok: true, value: { text: activity, calDate, calTime: calDate ? calTime : null, place: place || null, note: note || null } };
+  const isTime = (t: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
+  if (calTime && !isTime(calTime)) return { ok: false, error: 'Please choose a time' };
+
+  // The end is optional and needs a start day. A time without an end day ends the same day.
+  let endTime = (calDate && text(b.endTime).trim()) || null;
+  let endDate = (calDate && (text(b.endDate).trim() || (endTime ? calDate : ''))) || null;
+  if (endTime && !isTime(endTime)) return { ok: false, error: 'Please choose the time it ends' };
+  if (endDate && calDate) {
+    if (!isDay(endDate) || (trip && endDate > trip.end)) return { ok: false, error: 'Please choose a day of the trip for the end' };
+    if (endDate < calDate) return { ok: false, error: 'It cannot end before it starts' };
+    if (endDate === calDate) {
+      if (!endTime) endDate = null;   // "until the same day" without a time says nothing
+      else if (calTime && endTime <= calTime) return { ok: false, error: 'It cannot end before it starts' };
+    }
+  }
+  if (!endDate) endTime = null;
+  return { ok: true, value: { text: activity, calDate, calTime: calDate ? calTime : null, endDate, endTime, place: place || null, note: note || null } };
 }
 
 // ── Transport ─────────────────────────────────────────
