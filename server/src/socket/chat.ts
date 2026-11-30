@@ -1,6 +1,6 @@
 import { checkMessage } from '../validation';
 import { isValidObjectId } from 'mongoose';
-import { addMessage, setPreview, setSaved } from '../messages';
+import { addMessage, olderMessages, setPreview, setSaved } from '../messages';
 import { allowPreview, checkLink, firstLink, getPreview } from '../preview';
 import { fileUrl, findFile, isFileId } from '../files';
 import type { ChatFile } from '../../../shared/types';
@@ -60,6 +60,20 @@ export default function register(socket: AppSocket, { io, sessions, userId, user
       io.to(s.code).emit('msg', msg);
       if (msg._id && text) await addLinkPreview(io, s.code, userId, msg._id, text);
     } catch (e) { console.error('[msg]', (e as Error).message); }
+  });
+
+  // Older messages, when the user scrolls to the top of the chat: only from the trip this socket has open
+  socket.on('msg:older', async (beforeId, ack) => {
+    const reply = typeof ack === 'function' ? ack : () => {};
+    try {
+      const s = sessions[socket.id];
+      if (!s) return reply({ error: 'Open the trip again and try once more' });
+      if (!isValidObjectId(beforeId)) return reply({ error: 'No such message' });
+      reply(await olderMessages(s.groupId, String(beforeId)));
+    } catch (e) {
+      console.error('[msg:older]', (e as Error).message);
+      reply({ error: 'Server error — please try again' });
+    }
   });
 
   // Save a message to the chat's Saved list or take it out. The list belongs to the whole group,

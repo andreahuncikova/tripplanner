@@ -264,6 +264,8 @@ export interface ClientToServerEvents {
   typing: () => void
   // Put a message in the chat's Saved list, or take it out. Any member may do both.
   'msg:save': (data: { id: string; saved: boolean }) => void
+  // The messages before the oldest one the chat has, when the user scrolls to the top. more: there are still older ones.
+  'msg:older': (beforeId: string, ack: (result: { messages: ChatMessage[]; more: boolean } | { error: string }) => void) => void
 
   'dest:suggest': (name: string) => void
   'dest:vote': (destId: string) => void

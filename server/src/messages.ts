@@ -5,8 +5,8 @@ import type { ChatFile, ChatMessage, LinkPreview } from '../../shared/types';
 
 type GroupId = Types.ObjectId | string;
 
-// How many of the newest messages the client gets when it opens a trip
-const HISTORY = 60;
+// How many of the newest messages the client gets when it opens a trip, and how many older ones each time it scrolls up
+export const HISTORY = 60;
 
 // What the client sees of a message: its id (to add the link preview later), no groupId or createdAt
 function toChat(m: {
@@ -53,6 +53,14 @@ async function lastMessages(groupId: GroupId, limit = HISTORY) {
   return list.reverse().map(toChat);
 }
 
+// The messages written before the message beforeId, oldest first, at most `limit`, and whether there are even older ones.
+// Message ids are MongoDB ids, which start with the time they were made, so "older" is "a smaller id".
+async function olderMessages(groupId: GroupId, beforeId: string, limit = HISTORY) {
+  const list = await Message.find({ groupId, _id: { $lt: beforeId } }).sort({ _id: -1 }).limit(limit + 1).lean();
+  const more = list.length > limit;
+  return { messages: list.slice(0, limit).reverse().map(toChat), more };
+}
+
 // How many saved messages a trip shows; more than this is no longer a short list to look things up in
 const SAVED_MAX = 100;
 
@@ -75,4 +83,4 @@ async function deleteMessages(groupId: GroupId) {
   await Message.deleteMany({ groupId });
 }
 
-export { addMessage, addSystemMessage, lastMessages, savedMessages, setSaved, deleteMessages, setPreview, toChat };
+export { addMessage, addSystemMessage, lastMessages, olderMessages, savedMessages, setSaved, deleteMessages, setPreview, toChat };

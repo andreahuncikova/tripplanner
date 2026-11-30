@@ -7,6 +7,8 @@ import { useSocket } from './useSocket'
 // and how often we tell the others that we are still typing.
 const TYPING_SHOWN_MS = 3000
 const TYPING_SEND_MS = 2000
+// How many messages the server sends at once, when a trip opens and each time older ones are loaded (server/src/messages.ts)
+const HISTORY = 60
 
 export interface TripChat {
   messages: ChatMessage[]
@@ -28,6 +30,10 @@ export interface TripChat {
   notifyTyping: () => void
   // Put a message in Saved, or take it out (any member may)
   setSaved: (messageId: string, saved: boolean) => void
+  // There are messages older than the first one loaded, and loading them (when the user scrolls to the top)
+  hasOlder: boolean
+  loadingOlder: boolean
+  loadOlder: () => Promise<void>
 }
 
 // The chat of the trip that useJoinTrip() opened. Kept in TripLayout, so the messages stay
@@ -40,6 +46,8 @@ export function useTripChat(code: string): TripChat {
   const [online, setOnline] = useState<OnlineUser[]>([])
   const [typing, setTyping] = useState<string[]>([])
   const [ready, setReady] = useState(false)
+  const [hasOlder, setHasOlder] = useState(false)
+  const [loadingOlder, setLoadingOlder] = useState(false)
   const typingTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>())
   const lastTypingSent = useRef(0)
   const myName = user?.username
@@ -54,6 +62,7 @@ export function useTripChat(code: string): TripChat {
     setOnline([])
     setTyping([])
     setReady(false)
+    setHasOlder(false)
 
     const stopTyping = (name: string) => {
       clearTimeout(timers.get(name))
@@ -62,8 +71,14 @@ export function useTripChat(code: string): TripChat {
     }
 
     // Also after a reconnect: the last 60 messages replace what we had, so none is missing or shown twice.
+    // Older messages the user already loaded stay, so the chat does not jump after a lost connection.
     const onJoined = (data: { messages: ChatMessage[]; saved: ChatMessage[]; online: OnlineUser[] }) => {
-      setMessages(data.messages)
+      const first = data.messages[0]?._id
+      setMessages(list => {
+        const older = first ? list.filter(m => m._id && m._id < first) : []
+        if (!older.length) setHasOlder(data.messages.length >= HISTORY)
+        return [...older, ...data.messages]
+      })
       setSavedList(data.saved)
       setOnline(data.online)
       setReady(true)
@@ -136,5 +151,23 @@ export function useTripChat(code: string): TripChat {
     socket?.emit('msg:save', { id: messageId, saved: on })
   }, [socket])
 
-  return { messages, saved, online, typing, ready, code, send, notifyTyping, setSaved }
+  // The 60 messages before the oldest one loaded. Only one load at a time; a message already there is not added twice.
+  const loadOlder = useCallback(async () => {
+    const first = messages[0]?._id
+    if (!socket?.connected || !first || !hasOlder || loadingOlder) return
+    setLoadingOlder(true)
+    try {
+      const r: { messages: ChatMessage[]; more: boolean } | { error: string } = await socket.timeout(10_000).emitWithAck('msg:older', first)
+      if ('messages' in r) {
+        setMessages(list => [...r.messages.filter(m => !list.some(x => x._id === m._id)), ...list])
+        setHasOlder(r.more)
+      }
+    } catch {
+      // No answer: the user can scroll up or tap the button again
+    } finally {
+      setLoadingOlder(false)
+    }
+  }, [socket, messages, hasOlder, loadingOlder])
+
+  return { messages, saved, online, typing, ready, code, send, notifyTyping, setSaved, hasOlder, loadingOlder, loadOlder }
 }

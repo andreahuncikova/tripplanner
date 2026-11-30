@@ -116,3 +116,35 @@ test('new messages from others show as a red number on the chat button until the
   await expect(again).toBeVisible()
   await expect(again).not.toHaveAccessibleName(/unread/)
 })
+
+test('older messages load when the chat is scrolled to the top', async ({ browser }) => {
+  const { mia, theo, code } = await tripWithTwo(browser)
+  // 70 messages from Mia, sent with a plain socket so the test is quick; with the two system messages that is 72
+  await mia.goto('/dashboard')
+  const { io } = await import('socket.io-client')
+  const token = await mia.evaluate(() => localStorage.getItem('tp_token'))
+  const socket = io('http://localhost:3100', { auth: { token }, transports: ['websocket'] })
+  await new Promise(resolve => { socket.once('joined', resolve); socket.emit('join', { code }) })
+  let got = 0
+  const all = new Promise<void>(resolve => socket.on('msg', () => { if (++got === 70) resolve() }))
+  for (let i = 1; i <= 70; i++) socket.emit('msg', `Message ${i}`)
+  await all
+  socket.disconnect()
+
+  // The chat opens with the newest 60: messages 11 to 70
+  await theo.goto(`/trips/${code}/chat`)
+  const list = messages(theo)
+  await expect(list.getByText('Message 70', { exact: true })).toBeVisible()
+  await expect(list.getByText('Message 11', { exact: true })).toHaveCount(1)
+  await expect(list.getByText('Message 10', { exact: true })).toHaveCount(0)
+  await expect(list.getByRole('button', { name: 'Show earlier messages' })).toBeAttached()
+
+  // Scrolled to the top, the rest loads by itself, and there is nothing older any more
+  await list.evaluate(el => { el.scrollTop = 0 })
+  await expect(list.getByText('Message 1', { exact: true })).toHaveCount(1)
+  await expect(list.getByText('Trip "Bali with friends" created!')).toHaveCount(1)
+  await expect(list.getByRole('button', { name: 'Show earlier messages' })).toHaveCount(0)
+  // Every message once, in order
+  await expect(list.getByText(/^Message \d+$/)).toHaveCount(70)
+  await expect(list.getByText('Message 70', { exact: true })).toHaveCount(1)
+})

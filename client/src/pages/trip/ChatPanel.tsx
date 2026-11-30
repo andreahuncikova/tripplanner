@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState, type ClipboardEvent, type FormEvent } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ClipboardEvent, type FormEvent } from 'react'
 import type { ChatFile, ChatMessage, LinkPreview, Member, UploadedFile } from '@shared/types'
 import { useAuth } from '../../auth/useAuth'
 import { Avatar, Tabs, useToast } from '../../components/ui'
@@ -42,10 +42,33 @@ export default function ChatPanel({ chat, inWindow, stays, members }: { chat: Tr
   const field = useRef<HTMLInputElement>(null)
   const inputId = useId()
 
-  // Keep the newest message in view, also when coming back from Saved.
+  // Keep the newest message in view, also when coming back from Saved. Only a new last message counts,
+  // so loading older messages at the top does not jump to the bottom.
+  const newestId = chat.messages[chat.messages.length - 1]?._id
   useEffect(() => {
     if (list.current) list.current.scrollTop = list.current.scrollHeight
-  }, [chat.messages.length, view])
+  }, [newestId, view])
+
+  // Older messages are added above the ones on screen. The list keeps its place, so the message the user was
+  // reading stays where it was: the new height above it is added to the scroll position.
+  const before = useRef<{ height: number; top: number } | null>(null)
+  const oldestId = chat.messages[0]?._id
+  useLayoutEffect(() => {
+    const el = list.current
+    if (!el || !before.current) return
+    el.scrollTop = el.scrollHeight - before.current.height + before.current.top
+    before.current = null
+  }, [oldestId])
+
+  const { hasOlder, loadingOlder, loadOlder } = chat
+  const showOlder = useCallback(() => {
+    const el = list.current
+    if (!el || !hasOlder || loadingOlder) return
+    before.current = { height: el.scrollHeight, top: el.scrollTop }
+    loadOlder()
+  }, [hasOlder, loadingOlder, loadOlder])
+  // Scrolled up to the first messages: the older ones load by themselves, like in other chat apps
+  const onScroll = () => { if (list.current && list.current.scrollTop < 80) showOlder() }
 
   // A photo is taller once it has loaded; the newest one stays in view when the chat was at the bottom
   const keepAtBottom = useCallback(() => {
@@ -135,7 +158,15 @@ export default function ChatPanel({ chat, inWindow, stays, members }: { chat: Tr
       {tabs}
       <div className={cn('flex min-h-0 flex-1 flex-col', inWindow ? 'bg-chat' : 'bg-canvas')}>
         {/* The first item's mt-auto keeps a short chat at the bottom, next to the message field. */}
-        <ol ref={list} aria-label="Messages" className="flex flex-1 flex-col gap-2.5 overflow-y-auto px-4 pt-4 pb-2 [&>:first-child]:mt-auto">
+        <ol ref={list} onScroll={onScroll} aria-label="Messages" className="flex flex-1 flex-col gap-2.5 overflow-y-auto px-4 pt-4 pb-2 [&>:first-child]:mt-auto">
+          {/* Also a button, for the keyboard and for a chat that is too short to scroll */}
+          {chat.hasOlder && (
+            <li className="flex justify-center">
+              <button type="button" onClick={showOlder} disabled={chat.loadingOlder} className="rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-subtle shadow-card hover:text-roche disabled:opacity-60">
+                {chat.loadingOlder ? 'Loading…' : 'Show earlier messages'}
+              </button>
+            </li>
+          )}
           {chat.messages.length === 0 && (
             <li className="mb-auto text-center text-sm text-muted">No messages yet. Say hi to the group!</li>
           )}
