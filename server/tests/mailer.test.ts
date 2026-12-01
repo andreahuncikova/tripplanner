@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { mailHtml, sendMail } from '../src/mailer';
+import { mailHtml, parseSender, sendMail } from '../src/mailer';
 
 const mail = {
   to: 'mia@example.com',
@@ -8,38 +8,35 @@ const mail = {
   button: { label: 'Confirm my new e-mail', url: 'https://tripplanner.app/confirm-email?token=abc' },
 };
 
-describe('sending e-mails with Resend', () => {
-  beforeEach(() => { vi.stubEnv('RESEND_API_KEY', 're_test'); vi.stubEnv('MAIL_FROM', ''); });
+describe('sending e-mails with Brevo', () => {
+  beforeEach(() => {
+    vi.stubEnv('BREVO_API_KEY', 'xkeysib-test');
+    vi.stubEnv('MAIL_FROM', 'TripPlanner <tripplanner.app@gmail.com>');
+  });
   afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-  it('sends the e-mail with the key, the test sender, a plain text with the link and an HTML version', async () => {
-    const fetch = vi.fn(async () => new Response('{"id":"1"}', { status: 200 }));
+  it('sends the e-mail with the key, the verified sender, the text with the link and the HTML version', async () => {
+    const fetch = vi.fn(async () => new Response('{"messageId":"<1@smtp-relay>"}', { status: 201 }));
     vi.stubGlobal('fetch', fetch);
     await sendMail(mail);
     const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe('https://api.resend.com/emails');
-    expect((init.headers as Record<string, string>).Authorization).toBe('Bearer re_test');
+    expect(url).toBe('https://api.brevo.com/v3/smtp/email');
+    expect((init.headers as Record<string, string>)['api-key']).toBe('xkeysib-test');
     const body = JSON.parse(String(init.body));
-    expect(body).toMatchObject({ from: 'TripPlanner <onboarding@resend.dev>', to: ['mia@example.com'], subject: mail.subject });
-    expect(body.text).toContain('Confirm my new e-mail: https://tripplanner.app/confirm-email?token=abc');
-    expect(body.html).toContain('href="https://tripplanner.app/confirm-email?token=abc"');
+    expect(body).toMatchObject({ sender: { name: 'TripPlanner', email: 'tripplanner.app@gmail.com' }, to: [{ email: 'mia@example.com' }], subject: mail.subject });
+    expect(body.textContent).toContain('Confirm my new e-mail: https://tripplanner.app/confirm-email?token=abc');
+    expect(body.htmlContent).toContain('href="https://tripplanner.app/confirm-email?token=abc"');
   });
 
-  it('uses our own sender when MAIL_FROM is set', async () => {
-    vi.stubEnv('MAIL_FROM', 'TripPlanner <hello@tripplanner.dk>');
-    const fetch = vi.fn(async () => new Response('{}', { status: 200 }));
-    vi.stubGlobal('fetch', fetch);
-    await sendMail(mail);
-    expect(JSON.parse(String((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].body)).from).toBe('TripPlanner <hello@tripplanner.dk>');
-  });
-
-  it('throws when Resend refuses the e-mail, so the user can be told', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('{"message":"You can only send testing emails to your own email address"}', { status: 403 })));
-    await expect(sendMail(mail)).rejects.toThrow(/Resend 403/);
+  it('throws when Brevo refuses the e-mail or no sender is set, so the user can be told', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{"code":"unauthorized"}', { status: 401 })));
+    await expect(sendMail(mail)).rejects.toThrow(/Brevo 401/);
+    vi.stubEnv('MAIL_FROM', '');
+    await expect(sendMail(mail)).rejects.toThrow(/MAIL_FROM/);
   });
 
   it('only writes the e-mail to the log without a key', async () => {
-    vi.stubEnv('RESEND_API_KEY', '');
+    vi.stubEnv('BREVO_API_KEY', '');
     const fetch = vi.fn();
     vi.stubGlobal('fetch', fetch);
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});
@@ -51,5 +48,10 @@ describe('sending e-mails with Resend', () => {
   it('escapes names in the HTML, so they cannot add markup', () => {
     expect(mailHtml(mail)).toContain('Hi Mia &lt;3,');
     expect(mailHtml(mail)).not.toContain('<3');
+  });
+
+  it('reads the name and the address of the sender', () => {
+    expect(parseSender('TripPlanner <tripplanner.app@gmail.com>')).toEqual({ name: 'TripPlanner', email: 'tripplanner.app@gmail.com' });
+    expect(parseSender('tripplanner.app@gmail.com')).toEqual({ email: 'tripplanner.app@gmail.com' });
   });
 });
