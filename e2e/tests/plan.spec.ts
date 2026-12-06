@@ -79,6 +79,30 @@ test('the group suggests places and votes, and the organiser confirms the winner
   expect(await summary(mia, code)).toMatchObject({ phase: 'calendar', approvedDest: 'Bali' })
 })
 
+test('the place field offers places, chosen with the keyboard, and not the ones already on the list', async ({ browser }) => {
+  const month = monthFromNow(2)
+  const { mia, theo } = await planWithTwo(browser, { name: 'Summer', dates: { mode: 'find', fromMonth: month, toMonth: month } })
+  // Both have the step open, so Theo gets Mia's place live
+  for (const page of [mia, theo]) await expect(page.getByRole('heading', { name: 'Step 1: Where should we go?' })).toBeVisible()
+  const field = mia.getByRole('combobox', { name: 'Suggest a place' })
+  await field.fill('barc')
+  await expect(mia.getByRole('option', { name: 'Barcelona, Spain' })).toBeVisible()
+  // The arrow key highlights the first place and Enter picks it instead of adding what was typed
+  await field.press('ArrowDown')
+  await expect(mia.getByRole('option', { name: 'Barcelona, Spain' })).toHaveAttribute('aria-selected', 'true')
+  await field.press('Enter')
+  await expect(field).toHaveValue('Barcelona')
+  await field.press('Enter')
+  await expect(field).toHaveValue('')
+  await expect(mia.getByRole('button', { name: /^Barcelona/ })).toBeVisible()
+  await expect(theo.getByRole('button', { name: /^Barcelona/ })).toBeVisible()
+
+  // Barcelona is on the list now, so Theo is not offered it again
+  await theo.getByLabel('Suggest a place').fill('ba')
+  await expect(theo.getByRole('option', { name: 'Bali, Indonesia' })).toBeVisible()
+  await expect(theo.getByRole('option', { name: /^Barcelona/ })).toHaveCount(0)
+})
+
 test('everyone marks busy days, the organiser finds free windows and confirms the dates the group voted for', async ({ browser }) => {
   const month = monthFromNow(2)
   const { mia, theo, code } = await planWithTwo(browser, { name: 'Lisbon weekend', destination: 'Lisbon', dates: { mode: 'find', fromMonth: month, toMonth: month } })

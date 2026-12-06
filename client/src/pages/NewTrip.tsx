@@ -5,6 +5,7 @@ import { api } from '../lib/api'
 import { cn } from '../lib/cn'
 import { Button, Input } from '../components/ui'
 import { CurrencySelect } from '../components/CurrencySelect'
+import { usePlaceSuggestions } from '../components/PlaceSuggestions'
 import { BackIcon } from '../components/layout/icons'
 
 type DatesMode = NewTripInput['dates']['mode']
@@ -38,6 +39,8 @@ export default function NewTrip() {
   const [fromMonth, setFromMonth] = useState(months[1].value)
   const [toMonth, setToMonth] = useState(months[3].value)
   const [currency, setCurrency] = useState('EUR')
+  const [destination, setDestination] = useState('')
+  const places = usePlaceSuggestions({ value: destination, onChange: setDestination })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const today = todayKey()
@@ -94,7 +97,8 @@ export default function NewTrip() {
                 label="Destination"
                 name="destination"
                 maxLength={60}
-                autoComplete="off"
+                {...places.inputProps}
+                popup={places.list}
                 placeholder="Leave empty and let the group vote"
                 hint="Empty = everyone suggests places and votes."
               />

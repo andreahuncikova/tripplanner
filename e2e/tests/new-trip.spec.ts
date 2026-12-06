@@ -66,6 +66,26 @@ test('destination known, dates not: the group starts by marking free days', asyn
   expect(trip.tripWindowEnd.slice(0, 7)).toBe(monthFromNow(3))
 })
 
+test('typing a destination offers places, "T" offers Thailand', async ({ page }) => {
+  await signUp(page)
+  await page.goto('/new-trip')
+  const field = page.getByRole('combobox', { name: 'Destination' })
+  await field.fill('T')
+  const list = page.getByRole('listbox', { name: 'Matching places' })
+  await expect(list.getByRole('option').first()).toHaveText('Thailand')
+  await expect(field).toHaveAttribute('aria-expanded', 'true')
+  await list.getByRole('option', { name: 'Thailand' }).click()
+  await expect(field).toHaveValue('Thailand')
+  await expect(list).toBeHidden()
+
+  // Cities show their country; Escape closes the list and keeps what was typed
+  await field.fill('Bangk')
+  await expect(page.getByRole('option', { name: 'Bangkok, Thailand' })).toBeVisible()
+  await field.press('Escape')
+  await expect(list).toBeHidden()
+  await expect(field).toHaveValue('Bangk')
+})
+
 test('nothing known yet: the group starts with the destination poll', async ({ page }) => {
   await signUp(page)
   await page.goto('/new-trip')

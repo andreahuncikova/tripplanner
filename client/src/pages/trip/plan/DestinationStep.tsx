@@ -4,6 +4,7 @@ import { cn } from '../../../lib/cn'
 import { leadingDestination, names, votesText } from '../../../lib/plan'
 import { Avatar, Button } from '../../../components/ui'
 import { CloseIcon, PlusIcon } from '../../../components/layout/icons'
+import { usePlaceSuggestions } from '../../../components/PlaceSuggestions'
 import { StepCard } from './StepGuide'
 import type { StepProps } from './step'
 
@@ -15,6 +16,12 @@ export default function DestinationStep({ plan, state, me, isOrganiser, organise
   const voted = state.members.filter(m => state.destinations.some(d => d.voterIds.includes(m.userId)))
   const waiting = state.members.filter(m => !voted.includes(m))
   const top = leadingDestination(state.destinations, state.adminUserId)
+  // Typing offers places ("T" → Thailand); the ones already on the list are left out
+  const places = usePlaceSuggestions({
+    value: name,
+    onChange: value => { setName(value); setError('') },
+    skip: state.destinations.map(d => d.name),
+  })
 
   function suggest(e: FormEvent) {
     e.preventDefault()
@@ -58,15 +65,13 @@ export default function DestinationStep({ plan, state, me, isOrganiser, organise
         </div>
 
         {/* The same field as "Paste a stay link" on the Stays tab */}
-        <form onSubmit={suggest} className="flex items-center gap-2 rounded-md bg-white py-1 pr-1 pl-3.5 shadow-card focus-within:ring-1 focus-within:ring-sommet">
+        <form onSubmit={suggest} className="relative flex items-center gap-2 rounded-md bg-white py-1 pr-1 pl-3.5 shadow-card focus-within:ring-1 focus-within:ring-sommet">
           <span aria-hidden="true" className="flex text-faint"><PlusIcon /></span>
           <label htmlFor="suggest-place" className="sr-only">Suggest a place</label>
           <input
             id="suggest-place"
-            value={name}
-            onChange={e => { setName(e.target.value); setError('') }}
+            {...places.inputProps}
             maxLength={60}
-            autoComplete="off"
             placeholder="Suggest another place"
             className="min-w-0 flex-1 bg-transparent py-1.5 text-base text-roche placeholder:text-faint focus:outline-none"
           />
@@ -77,6 +82,7 @@ export default function DestinationStep({ plan, state, me, isOrganiser, organise
           >
             Add
           </button>
+          {places.list}
         </form>
         {error && <p role="alert" className="text-sm font-semibold text-danger">{error}</p>}
       </div>
