@@ -16,13 +16,12 @@ const MAX_DAYS = 30
 // then the organiser computed the free windows and the group voted. Now the calendar and the windows are side by side,
 // and the calendar shows at once which days are free for everyone. The phases on the server stay the same.
 export default function DatesStep(props: StepProps) {
-  const { plan, state, me, isOrganiser, organiser } = props
+  const { state, isOrganiser, organiser } = props
   const done = state.members.filter(m => state.readyUserIds.includes(m.userId))
   // While voting, the avatars show who has voted for a window instead of who is done marking days
   const voting = state.phase === 'date_vote'
   const counted = voting ? state.members.filter(m => state.dateRanges.some(r => r.voterIds.includes(m.userId))) : done
   const notYet = state.members.filter(m => !counted.includes(m))
-  const imDone = state.readyUserIds.includes(me)
 
   // Old trips may have no months yet; the organiser chooses them first
   if (!state.tripWindowStart || !state.tripWindowEnd) return <ChooseMonths {...props} />
@@ -35,29 +34,10 @@ export default function DatesStep(props: StepProps) {
         back={props.back}
         agreed={[state.approvedDest, 'Everyone is done']}
         title={state.phase === 'date_vote' ? 'Vote for your dates' : "Mark the days you can't travel"}
-        // "I'm done" belongs to marking the days (step 2); while voting (step 3) it is gone
-        aside={voting ? undefined : (
-          // A pill: plain glass with an empty circle while you are marking, filled green with a tick once you are done,
-          // which a tap takes back
-          <button
-            type="button"
-            aria-pressed={imDone}
-            onClick={() => plan.setDone(!imDone)}
-            className={cn(
-              'flex shrink-0 items-center gap-2 rounded-full py-2 pr-4.5 pl-3.5 text-sm font-bold transition-colors',
-              imDone ? 'bg-success text-white hover:bg-success/90' : 'bg-white/10 text-white ring-1 ring-white/30 ring-inset hover:bg-white/20',
-            )}
-          >
-            <span aria-hidden="true" className={cn('flex size-5 items-center justify-center rounded-full', imDone ? 'bg-white text-success' : 'ring-2 ring-white/50 ring-inset [&>svg]:hidden')}>
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
-            </span>
-            I'm done
-          </button>
-        )}
       >
         {state.phase === 'date_vote'
           ? `Vote for one window. ${isOrganiser ? 'You confirm' : `${organiser} confirms`} the dates.`
-          : `Then press I'm done.`}
+          : `Tap them in the calendar, then press I'm done under it.`}
       </StepCard>
 
       {/* The same layout as the Itinerary: the calendar on the left, the free windows on the right (on phones below).
@@ -100,6 +80,7 @@ export default function DatesStep(props: StepProps) {
 // of the trip: everyone is free (a dark number under a blue line), someone else can't (greyed out, with a dot in the
 // colour of each of them), or you can't (filled dark).
 function Calendar({ plan, state, me }: StepProps) {
+  const imDone = state.readyUserIds.includes(me)
   const months = useMemo(() => windowMonths(state.tripWindowStart!, state.tripWindowEnd!), [state.tripWindowStart, state.tripWindowEnd])
   const [index, setIndex] = useState(0)
   const month = months[Math.min(index, months.length - 1)]
@@ -177,10 +158,29 @@ function Calendar({ plan, state, me }: StepProps) {
           )
         })}
       </div>
-      <div className="flex flex-wrap gap-3 border-t border-line pt-3 text-xs text-subtle lg:gap-4">
-        <Legend sample={<span className="size-3.5 rounded-[4px] bg-roche" />}>You can't</Legend>
-        <Legend sample={<span className="size-3.5 rounded-[4px] bg-chemin-light ring-1 ring-chemin-line ring-inset" />}>Someone can't</Legend>
-        <Legend sample={<span className="size-3.5 rounded-[4px] bg-canvas ring-1 ring-line-strong ring-inset" />}>Everyone free</Legend>
+      {/* One row under the days: what the colours mean on the left, and on the right "I'm done", where you finish
+          marking them (from the usability test on 6 Dec: in the step card at the top it was a small pill that the
+          tester did not notice). Black like every main button while you are marking, green with a tick once you are
+          done; a tap takes it back. Gone while the group votes. On a narrow phone the button wraps under the colours. */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-t border-line pt-3">
+        <div className="flex flex-wrap gap-3 text-xs text-subtle lg:gap-4">
+          <Legend sample={<span className="size-3.5 rounded-[4px] bg-roche" />}>You can't</Legend>
+          <Legend sample={<span className="size-3.5 rounded-[4px] bg-chemin-light ring-1 ring-chemin-line ring-inset" />}>Someone can't</Legend>
+          <Legend sample={<span className="size-3.5 rounded-[4px] bg-canvas ring-1 ring-line-strong ring-inset" />}>Everyone free</Legend>
+        </div>
+        {state.phase === 'calendar' && (
+          <Button
+            size="sm"
+            aria-pressed={imDone}
+            onClick={() => plan.setDone(!imDone)}
+            className={cn('ml-auto shrink-0 gap-2', imDone && 'bg-success hover:bg-success/90')}
+          >
+            <span aria-hidden="true" className={cn('flex size-4.5 items-center justify-center rounded-full', imDone ? 'bg-white text-success' : 'ring-2 ring-white/60 ring-inset [&>svg]:hidden')}>
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+            </span>
+            I'm done
+          </Button>
+        )}
       </div>
     </div>
   )
