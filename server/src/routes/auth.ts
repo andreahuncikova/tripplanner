@@ -4,6 +4,8 @@ import jwt from 'jsonwebtoken';
 import rateLimit from 'express-rate-limit';
 import User, { SafeUser } from '../models/User';
 import Group from '../models/Group';
+import { broadcastState } from '../socket/helpers';
+import type { IO, Sessions } from '../types';
 import { JWT_SECRET, JWT_EXPIRES, COLORS, CLIENT_URLS } from '../config';
 import { deleteFile, fileUrl, findFile } from '../files';
 import { sendMail } from '../mailer';
@@ -124,6 +126,13 @@ router.patch('/profile', authMiddleware, async (req: Request, res) => {
       { arrayFilters: [{ 'm.userId': user._id }] },
     );
     await Group.updateMany({ adminUserId: user._id }, { adminUsername: user.username });
+
+    // The other members see the new name and photo straight away (in the chat, the header and Trip settings)
+    const live = req.app.locals.live as { io: IO; sessions: Sessions } | undefined;
+    if (live) {
+      const trips = await Group.find({ 'members.userId': user._id }).select('inviteCode').lean();
+      await Promise.all(trips.map(g => broadcastState(live.io, live.sessions, g.inviteCode)));
+    }
 
     // A replaced photo is deleted, so old photos do not fill the storage
     if (oldPhoto && oldPhoto !== user.photo) {

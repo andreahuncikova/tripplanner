@@ -28,7 +28,7 @@ interface Attachment {
 // Photos and PDFs are sent with the paperclip, or pasted into the message field.
 // The bookmark above a message puts it in Saved, the second tab, so a link or file does not get lost in the chat.
 // stays: lets a link card save its link to the Stays tab
-// `members` gives each message the current profile photo of who wrote it
+// `members` gives each message the name and profile photo its author has now
 export default function ChatPanel({ chat, inWindow, stays, members }: { chat: TripChat; inWindow?: boolean; stays?: TripStays; members?: Member[] }) {
   const { user } = useAuth()
   const toast = useToast()
@@ -41,6 +41,12 @@ export default function ChatPanel({ chat, inWindow, stays, members }: { chat: Tr
   const picker = useRef<HTMLInputElement>(null)
   const field = useRef<HTMLInputElement>(null)
   const inputId = useId()
+  // A message keeps the name it was sent with; someone who changed their name since shows the new one
+  const named = (m: ChatMessage): ChatMessage => {
+    const by = members?.find(x => x.userId === m.userId)
+    const saver = m.saved && members?.find(x => x.userId === m.saved?.userId)
+    return { ...m, ...(by && { username: by.username }), ...(m.saved && saver && { saved: { ...m.saved, username: saver.username } }) }
+  }
 
   // Keep the newest message in view, also when coming back from Saved. Only a new last message counts,
   // so loading older messages at the top does not jump to the bottom.
@@ -148,7 +154,7 @@ export default function ChatPanel({ chat, inWindow, stays, members }: { chat: Tr
     return (
       <div className="flex min-h-0 flex-1 flex-col">
         {tabs}
-        <SavedList chat={chat} mineId={user?._id} inWindow={inWindow} />
+        <SavedList chat={chat} mineId={user?._id} inWindow={inWindow} named={named} />
       </div>
     )
   }
@@ -173,7 +179,7 @@ export default function ChatPanel({ chat, inWindow, stays, members }: { chat: Tr
             <li className="mb-auto text-center text-sm text-muted">No messages yet. Say hi to the group!</li>
           )}
           {chat.messages.map((m, i) => (
-            <Message key={m._id ?? i} message={m} mine={!m.system && m.userId === user?._id} inWindow={inWindow} stays={stays} photo={members?.find(x => x.userId === m.userId)?.photo} onPhotoLoad={keepAtBottom} onSave={chat.setSaved} />
+            <Message key={m._id ?? i} message={named(m)} mine={!m.system && m.userId === user?._id} inWindow={inWindow} stays={stays} photo={members?.find(x => x.userId === m.userId)?.photo} onPhotoLoad={keepAtBottom} onSave={chat.setSaved} />
           ))}
         </ol>
 
@@ -456,7 +462,7 @@ function Message({ message: m, mine, inWindow, stays, photo, onPhotoLoad, onSave
 
 // The Saved tab: messages anyone in the trip saved, newest saved first. A link or file opens in a new tab;
 // the cross takes it out of Saved for everyone.
-function SavedList({ chat, mineId, inWindow }: { chat: TripChat; mineId?: string; inWindow?: boolean }) {
+function SavedList({ chat, mineId, inWindow, named }: { chat: TripChat; mineId?: string; inWindow?: boolean; named: (m: ChatMessage) => ChatMessage }) {
   const bg = inWindow ? 'bg-chat' : 'bg-canvas'
   if (chat.saved.length === 0) {
     return (
@@ -469,7 +475,7 @@ function SavedList({ chat, mineId, inWindow }: { chat: TripChat; mineId?: string
   }
   return (
     <ul aria-label="Saved" className={cn('relative flex flex-1 flex-col gap-2 overflow-y-auto p-4', bg)}>
-      {chat.saved.map(m => <SavedItem key={m._id} message={m} mineId={mineId} inWindow={inWindow} onRemove={() => { if (m._id) chat.setSaved(m._id, false) }} />)}
+      {chat.saved.map(m => <SavedItem key={m._id} message={named(m)} mineId={mineId} inWindow={inWindow} onRemove={() => { if (m._id) chat.setSaved(m._id, false) }} />)}
     </ul>
   )
 }
