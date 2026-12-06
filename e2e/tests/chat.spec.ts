@@ -219,3 +219,29 @@ test('a saved message is in Saved for everyone, and anyone can take it out', asy
   await theo.getByRole('tab', { name: /^Saved/ }).click()
   await expect(theo.getByText('Nothing saved yet')).toBeVisible()
 })
+
+test('after a new name and photo, the other member sees them on old messages without reloading', async ({ browser }) => {
+  const { mia, theo, code } = await tripWithTwo(browser)
+  await mia.goto(`/trips/${code}/chat`)
+  await theo.goto(`/trips/${code}/chat`)
+  await expect(messages(theo).getByText('Theo joined the trip.')).toBeVisible()
+
+  await mia.getByLabel('Message', { exact: true }).fill('See you at the airport')
+  await mia.getByRole('button', { name: 'Send' }).click()
+  await expect(messages(theo).getByText(/^Mia · /)).toBeVisible()
+
+  // Mia changes her name and her photo in the profile (through the same API the Profile page uses)
+  const token = await mia.evaluate(() => localStorage.getItem('tp_token'))
+  const auth = { Authorization: `Bearer ${token}` }
+  const upload = await mia.request.fetch('/api/files?kind=avatar', {
+    method: 'POST', data: PNG, headers: { ...auth, 'Content-Type': 'application/octet-stream', 'X-File-Name': 'me.png' },
+  })
+  expect(upload.ok()).toBe(true)
+  const { url } = await upload.json()
+  expect((await mia.request.fetch('/api/auth/profile', { method: 'PATCH', data: { username: 'Mia Rose', photo: url }, headers: auth })).ok()).toBe(true)
+
+  // Theo did not reload: the message she wrote before shows her new name and her photo
+  await expect(messages(theo).getByText(/^Mia Rose · /)).toBeVisible()
+  await expect(messages(theo).getByText(/^Mia · /)).toHaveCount(0)
+  await expect(messages(theo).getByRole('img', { name: 'Mia Rose' })).toBeVisible()
+})
