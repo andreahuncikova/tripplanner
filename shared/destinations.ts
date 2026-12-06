@@ -8,7 +8,7 @@ export interface Place {
   country?: string
 }
 
-// Places our survey groups mentioned and other common trips from Denmark, roughly the most popular first,
+// Common trips for young people from Denmark (countries, cities, islands), roughly the most popular first,
 // so "T" shows Thailand before Togo
 const POPULAR: Place[] = [
   { name: 'Spain' }, { name: 'Italy' }, { name: 'Greece' }, { name: 'Thailand' }, { name: 'Portugal' }, { name: 'France' },
