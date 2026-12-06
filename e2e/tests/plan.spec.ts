@@ -143,6 +143,10 @@ test('everyone marks busy days, the organiser finds free windows and confirms th
   await expect(theo.getByRole('heading', { name: 'Step 3: Vote for your dates' })).toBeVisible()
   await theo.getByRole('button', { name: /^Vote for 11 – / }).click()
   await expect(theo.getByRole('button', { name: /^Your vote 11 – / })).toBeVisible()
+  // Each window shows who voted for it (avatars, and the names for screen readers), not only how many; Mia sees it at once
+  const windows = mia.getByRole('group', { name: 'Free windows' })
+  await expect(windows).toContainText('1 vote: Theo')
+  await expect(windows).toContainText('0 votes')
 
   await mia.getByRole('button', { name: /^Confirm 11 – / }).click()
   const dialog = mia.getByRole('dialog', { name: 'Confirm the trip dates?' })

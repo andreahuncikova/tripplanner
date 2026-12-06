@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import type { DateRange } from '@shared/types'
+import type { DateRange, Member } from '@shared/types'
 import { cn } from '../../../lib/cn'
 import {
   addDays, dayKey, dayLabel, daysIn, fits, leadingRange, monthGrid, monthName, names, rangeText, votesText, windowMonths,
@@ -254,7 +254,7 @@ function FreeWindows({ plan, state, me, isOrganiser, organiser, whoDone }: StepP
         <>
           <div aria-label="Free windows" role="group" className="relative flex flex-col gap-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:[&>*]:shrink-0">
             {state.dateRanges.map((r, i) => (
-              <WindowRow key={`${r.start}-${r.end}`} range={r} mine={r.voterIds.includes(me)} tripDays={tripDays} onVote={() => plan.voteRange(i)} />
+              <WindowRow key={`${r.start}-${r.end}`} range={r} members={state.members} mine={r.voterIds.includes(me)} tripDays={tripDays} onVote={() => plan.voteRange(i)} />
             ))}
             {!state.dateRanges.length && (
               <p className="rounded-md bg-canvas p-3.5 text-sm text-subtle">
@@ -309,14 +309,38 @@ function FreeWindows({ plan, state, me, isOrganiser, organiser, whoDone }: StepP
   )
 }
 
-function WindowRow({ range: r, mine, tripDays, onVote }: { range: DateRange; mine: boolean; tripDays: number; onVote: () => void }) {
+// One free window. Under the dates the avatars of who voted for it, then "2 votes" (from the usability test on 6 Dec:
+// only the number did not say who). The names are in the tooltip and for screen readers, so the row stays short.
+// Members who left are not counted.
+function WindowRow({ range: r, members, mine, tripDays, onVote }: {
+  range: DateRange; members: Member[]; mine: boolean; tripDays: number; onVote: () => void
+}) {
   const ok = fits(r, tripDays)
   const length = daysIn(r.start, r.end)
+  const voters = members.filter(m => r.voterIds.includes(m.userId))
+  const who = names(voters.map(v => ({ username: v.username.split(' ')[0] })))
   return (
     <div className={cn('flex items-center gap-2.5 rounded-md py-2 pr-2 pl-3', mine ? 'bg-ciel-light' : 'bg-canvas', !ok && 'opacity-60')}>
       <div className="flex min-w-0 flex-1 flex-col">
         <strong className="truncate text-sm">{rangeText(r.start, r.end)}</strong>
-        <span className="text-xs text-muted">{ok ? `${length} ${length === 1 ? 'day' : 'days'} · ${votesText(r.voterIds.length)}` : `Too short for ${tripDays} days`}</span>
+        {ok ? (
+          <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted">
+            <span className="shrink-0">{daysText(length)} ·</span>
+            {voters.length > 0 && (
+              // The names show at once in a small dark bubble next to the avatars on hover (next to, not above, because the list of windows scrolls and
+              // would cut off a bubble above the first one) (the browser's own title tooltip
+              // waits about two seconds); the avatars ignore the mouse, so their own titles do not pop up as well
+              <span aria-hidden="true" className="group relative flex shrink-0 -space-x-1">
+                {voters.slice(0, 4).map(v => <Avatar key={v.userId} name={v.username} color={v.color} photo={v.photo} size="xs" className="pointer-events-none size-4.5 text-[9px] ring-1 ring-white" />)}
+                {voters.length > 4 && <span className="flex size-4.5 items-center justify-center rounded-full bg-line text-[9px] font-bold text-subtle ring-1 ring-white">+{voters.length - 4}</span>}
+                <span className="pointer-events-none absolute top-1/2 left-full z-10 ml-1.5 -translate-y-1/2 rounded-md bg-roche px-2 py-1 text-xs font-semibold whitespace-nowrap text-white opacity-0 shadow-float transition-opacity duration-100 group-hover:opacity-100">
+                  {who} voted
+                </span>
+              </span>
+            )}
+            <span className="truncate">{votesText(voters.length)}{voters.length > 0 && <span className="sr-only">: {who}</span>}</span>
+          </span>
+        ) : <span className="text-xs text-muted">Too short for {daysText(tripDays)}</span>}
       </div>
       {ok && (
         <Button size="sm" variant={mine ? 'primary' : 'secondary'} aria-pressed={mine} onClick={onVote} aria-label={`${mine ? 'Your vote' : 'Vote for'} ${rangeText(r.start, r.end)}`} className="min-h-8 shrink-0 px-3 text-xs lg:min-h-8 lg:px-3">
