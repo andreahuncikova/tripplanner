@@ -389,7 +389,7 @@ function NightsBar({ tripDays, stays }: { tripDays: TripDays; stays: Stay[] }) {
   )
 }
 
-// "Mark booked" once the nights are chosen; a filled "Booked" after that, which a tap takes back
+// "We booked it" once the nights are chosen; a filled "Booked" after that, which a tap takes back
 function BookedButton({ stay: s, name, onPhoto, stays }: { stay: Stay; name: string; onPhoto: boolean; stays: TripStays }) {
   const [busy, setBusy] = useState(false)
   const toast = useToast()
@@ -418,7 +418,7 @@ function BookedButton({ stay: s, name, onPhoto, stays }: { stay: Stay; name: str
           <path d="M5 12.5l4.5 4.5L19 7.5" />
         </svg>
       )}
-      {s.booked ? 'Booked' : 'Mark booked'}
+      {s.booked ? 'Booked' : 'We booked it'}
     </button>
   )
 }
@@ -464,6 +464,7 @@ function NightsModal({ stay, tripDays, stays, onClose }: {
   const [checkOutTime, setCheckOutTime] = useState(stay?.nights?.checkOutTime ?? '')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const toast = useToast()
   const valid = !!checkIn && !!checkOut && checkOut > checkIn
   const nights = valid ? { checkIn, checkOut, checkInTime: checkInTime || null, checkOutTime: checkOutTime || null } : null
 
@@ -472,8 +473,10 @@ function NightsModal({ stay, tripDays, stays, onClose }: {
     setBusy(true)
     const problem = await stays.setNights(stay._id, value)
     setBusy(false)
-    if (problem) setError(problem)
-    else onClose()
+    if (problem) { setError(problem); return }
+    onClose()
+    // Choosing nights does not book the stay; the usability test showed people miss that it is a step of its own
+    if (value && !stay.booked) toast('Booked it already? Tap We booked it')
   }
 
   function submit(e: FormEvent) {
