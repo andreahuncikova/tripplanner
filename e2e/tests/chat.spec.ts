@@ -154,3 +154,68 @@ test('older messages load when the chat is scrolled to the top', async ({ browse
   await expect(list.getByText(/^Message \d+$/)).toHaveCount(70)
   await expect(list.getByText('Message 70', { exact: true })).toHaveCount(1)
 })
+
+// A real 1×1 PNG, so the browser can draw it, and the first bytes of a PDF, which is what the server checks
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
+const PDF = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n')
+
+async function sendFile(page: Page, file: { name: string; mimeType: string; buffer: Buffer }, text = '') {
+  await page.locator('input[type="file"]').setInputFiles(file)
+  await expect(page.getByText(/^(Photo|PDF) · /)).toBeVisible()
+  if (text) await page.getByLabel('Message', { exact: true }).fill(text)
+  await page.getByRole('button', { name: 'Send' }).click()
+  await expect(page.getByRole('button', { name: 'Remove the file' })).toHaveCount(0)
+}
+
+test('a photo and a PDF sent in the chat reach the other member right away', async ({ browser }) => {
+  const { mia, theo, code } = await tripWithTwo(browser)
+  await mia.goto(`/trips/${code}/chat`)
+  await theo.goto(`/trips/${code}/chat`)
+  await expect(messages(theo).getByText('Theo joined the trip.')).toBeVisible()
+
+  // A photo with words, and a PDF on its own, without any text
+  await sendFile(mia, { name: 'beach.png', mimeType: 'image/png', buffer: PNG }, 'The beach from last year')
+  await sendFile(mia, { name: 'tickets.pdf', mimeType: 'application/pdf', buffer: PDF })
+
+  // Theo did not reload: the photo opens full size, and the PDF is a card with its name that downloads it
+  await expect(messages(theo).getByRole('link', { name: /^Open the photo/ })).toBeVisible()
+  await expect(messages(theo).getByText('The beach from last year')).toBeVisible()
+  const pdf = messages(theo).getByRole('link', { name: /tickets\.pdf/ })
+  await expect(pdf).toBeVisible()
+  await expect(pdf).toHaveAttribute('download', 'tickets.pdf')
+
+  // Both are saved with the messages, so they are still there after a reload
+  await theo.reload()
+  await expect(messages(theo).getByRole('link', { name: /^Open the photo/ })).toBeVisible()
+  await expect(messages(theo).getByRole('link', { name: /tickets\.pdf/ })).toBeVisible()
+})
+
+test('a saved message is in Saved for everyone, and anyone can take it out', async ({ browser }) => {
+  const { mia, theo, code } = await tripWithTwo(browser)
+  await mia.goto(`/trips/${code}/chat`)
+  await theo.goto(`/trips/${code}/chat`)
+  await expect(messages(theo).getByText('Theo joined the trip.')).toBeVisible()
+
+  // The .invalid domain never exists, so the link gets no card and only the bookmark next to the name
+  await mia.getByLabel('Message', { exact: true }).fill('Download this app for the trams https://tram-app.invalid/get')
+  await mia.getByRole('button', { name: 'Send' }).click()
+  await expect(messages(theo).getByText(/Download this app for the trams/)).toBeVisible()
+
+  // Theo saves Mia's message; Mia sees it as saved without reloading
+  await messages(theo).getByRole('button', { name: 'Save this message' }).last().click()
+  await expect(messages(mia).getByRole('button', { name: 'Remove from Saved' })).toBeVisible()
+
+  // In Saved, Mia sees the link with the words around it, who sent it and who saved it
+  await mia.getByRole('tab', { name: /^Saved/ }).click()
+  const saved = mia.getByRole('list', { name: 'Saved' })
+  await expect(saved.getByRole('listitem')).toHaveCount(1)
+  await expect(saved).toContainText('tram-app.invalid')
+  await expect(saved).toContainText('Download this app for the trams')
+  await expect(saved).toContainText('You · saved by Theo')
+
+  // Mia takes it out, and it is gone for Theo too
+  await saved.getByRole('button', { name: /from Saved$/ }).click()
+  await expect(mia.getByText('Nothing saved yet')).toBeVisible()
+  await theo.getByRole('tab', { name: /^Saved/ }).click()
+  await expect(theo.getByText('Nothing saved yet')).toBeVisible()
+})
