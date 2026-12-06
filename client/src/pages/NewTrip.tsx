@@ -83,7 +83,7 @@ export default function NewTrip() {
             <BackIcon />
           </Link>
           <h1 className="text-title font-extrabold lg:text-heading">New trip</h1>
-          <p className="hidden text-muted lg:block">You can change everything later in Trip settings.</p>
+          <p className="hidden text-muted lg:block">Fill in what you already know. The group decides the rest together.</p>
         </header>
 
         {/* Desktop: the title above on the page, like Profile and Trip settings; the fields in one white card across the
@@ -91,7 +91,7 @@ export default function NewTrip() {
         <div className="flex flex-1 flex-col lg:flex-none lg:gap-5 lg:rounded-xl lg:bg-white lg:p-6 lg:shadow-card">
         <div className="flex flex-1 flex-col gap-5 px-5 pt-2 pb-5 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-8 lg:gap-y-5 lg:p-0">
           <div className="flex flex-col gap-5 lg:col-start-1">
-            <div className="lg:flex-1"><Input label="Trip name" name="name" required maxLength={60} autoComplete="off" /></div>
+            <div className="lg:flex-1"><Input label="Trip name" name="name" required maxLength={60} autoComplete="off" placeholder="e.g. Summer with friends" /></div>
             <div className="lg:flex-1">
               <Input
                 label="Destination"
@@ -99,8 +99,8 @@ export default function NewTrip() {
                 maxLength={60}
                 {...places.inputProps}
                 popup={places.list}
-                placeholder="Leave empty and let the group vote"
-                hint="Empty = everyone suggests places and votes."
+                placeholder="e.g. Thailand"
+                hint="Not sure yet? Leave it empty and the group votes on a place."
               />
             </div>
           </div>
@@ -112,7 +112,7 @@ export default function NewTrip() {
                 checked={mode === 'known'}
                 onSelect={() => setMode('known')}
                 title="We know our dates"
-                text="Skip availability and date voting."
+                text="Choose the first and the last day."
               >
                 <div className="flex gap-2.5">
                   <SmallField label="From" id={`${fieldId}-start`}>
@@ -128,7 +128,7 @@ export default function NewTrip() {
                 checked={mode === 'find'}
                 onSelect={() => setMode('find')}
                 title="Help us find dates"
-                text="Everyone marks the days they can't travel, then you vote."
+                text="Choose the months. Everyone marks the days they can't go, then the group votes."
               >
                 <div className="flex flex-col gap-3.5">
                   <div className="flex gap-2.5">
