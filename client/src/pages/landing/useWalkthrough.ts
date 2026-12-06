@@ -28,6 +28,8 @@ export function useWalkthrough(count: number) {
     paused,
     togglePause: () => setPaused(p => !p),
     goTo: (i: number) => setProgress({ step: i, elapsed: 0 }),
+    // A step the visitor picks stays open: the walkthrough pauses until they press play.
+    pick: (i: number) => { setProgress({ step: i, elapsed: 0 }); setPaused(true) },
     // How full the bar of step i is, in percent.
     progress: (i: number) => (i < step ? 100 : i === step ? Math.min(100, (elapsed / STEP_MS) * 100) : 0),
   }

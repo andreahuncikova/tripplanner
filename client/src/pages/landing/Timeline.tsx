@@ -66,7 +66,7 @@ export function Timeline({ w }: { w: WalkthroughState }) {
               type="button"
               tabIndex={-1}
               aria-hidden="true"
-              onClick={() => w.goTo(i)}
+              onClick={() => w.pick(i)}
               className={cn(
                 'tl-card absolute flex cursor-pointer items-center gap-1.5 rounded-full py-1 pr-3 pl-1 text-2xs font-bold xl:text-caption whitespace-nowrap shadow-[0_6px_16px_-6px_rgb(0_0_0/0.4)] ring-1 backdrop-blur-md transition-colors duration-300',
                 active ? 'bg-white text-sommet ring-white' : 'bg-white/70 text-roche ring-white/60 hover:bg-white',
@@ -80,7 +80,7 @@ export function Timeline({ w }: { w: WalkthroughState }) {
               type="button"
               aria-current={active ? 'step' : undefined}
               aria-label={`Step ${i + 1}: ${step.title}`}
-              onClick={() => w.goTo(i)}
+              onClick={() => w.pick(i)}
               className={cn(
                 'tl-stop absolute -mt-5.5 -ml-5.5 flex size-11 cursor-pointer items-center justify-center rounded-full shadow-[0_6px_18px_-4px_rgb(0_0_0/0.4)] transition-[background-color,color,scale,box-shadow] duration-500 hover:scale-110 motion-reduce:transition-none',
                 active ? 'scale-110 bg-sommet text-white ring-6 ring-white/55' : done ? 'bg-white text-sommet ring-4 ring-white/40' : 'bg-white/80 text-sommet ring-4 ring-white/20 backdrop-blur',
@@ -154,7 +154,7 @@ export function TimelineCarousel({ w }: { w: WalkthroughState }) {
       <div className="flex items-center gap-2">
         <div className="flex flex-1 gap-1">
           {steps.map((step, i) => (
-            <button key={step.title} type="button" aria-label={`Step ${i + 1}: ${step.title}`} aria-current={i === w.step ? 'step' : undefined} onClick={() => w.goTo(i)} className="flex-1 cursor-pointer py-2">
+            <button key={step.title} type="button" aria-label={`Step ${i + 1}: ${step.title}`} aria-current={i === w.step ? 'step' : undefined} onClick={() => w.pick(i)} className="flex-1 cursor-pointer py-2">
               <span className="block h-1 overflow-hidden rounded-full bg-sommet/15">
                 <span className="block h-full rounded-full bg-sommet" style={{ width: `${w.progress(i)}%` }} />
               </span>
