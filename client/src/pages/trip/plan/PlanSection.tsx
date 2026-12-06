@@ -105,12 +105,12 @@ function BackStep({ plan, state }: Pick<StepProps, 'plan' | 'state'>) {
   const step = backStep(state)
   if (!step) return null
   return (
-    // A small glass pill under the ring in the dark step card
+    // A black button above the dark step card, where a "back" is usually found on a page
     <>
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="flex items-center gap-1 rounded-full bg-white/10 py-1.5 pr-3.5 pl-2 text-xs font-semibold text-white/85 ring-1 ring-white/15 transition-colors ring-inset hover:bg-white/20 hover:text-white [&_svg]:size-3.5"
+        className="flex items-center gap-1 rounded-full bg-roche py-1.5 pr-4 pl-2.5 text-sm font-semibold text-white transition-colors hover:bg-roche-light [&_svg]:size-4.5"
       >
         <BackIcon />Go back a step
       </button>

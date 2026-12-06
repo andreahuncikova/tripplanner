@@ -6,15 +6,16 @@ import { PLAN_STEPS } from '../../../lib/plan'
 // done and a tile for each step with its line on top, then what to do now in a box under them.
 // `step` is the step's number, or 'done' when the group is ready to go. `aside` sits on the right of the box on a
 // computer, e.g. "3 of 4 voted" or the I'm done button. `agreed` is what the finished steps decided ("Bali").
-// `back` is the organiser's "Go back a step" pill, on its own row at the top left of the card.
+// `back` is the organiser's "Go back a step" button, on its own row above the card (from the usability test on 6 Dec:
+// inside the dark card it was a small pill that the tester did not find when they wanted to step back).
 export function StepCard({ step, title, children, aside, agreed, back }: {
   step: number | 'done'; title: string; children: ReactNode; aside?: ReactNode; agreed?: (string | null)[]; back?: ReactNode
 }) {
   const index = step === 'done' ? PLAN_STEPS.length : step - 1
   return (
+    <>
+    {back && <div className="-mb-1 flex lg:-mb-2">{back}</div>}
     <div className="flex flex-col gap-3 rounded-xl bg-sommet p-4 text-white">
-      {/* The organiser's "Go back a step" pill, on its own row at the top left */}
-      {back && <div className="-mb-1 flex">{back}</div>}
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:gap-6">
         <StepsRing done={index} />
         <PlanProgress step={index} agreed={agreed} />
@@ -35,6 +36,7 @@ export function StepCard({ step, title, children, aside, agreed, back }: {
         {aside}
       </div>
     </div>
+    </>
   )
 }
 
