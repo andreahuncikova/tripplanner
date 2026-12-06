@@ -120,7 +120,11 @@ test('everyone marks busy days, the organiser finds free windows and confirms th
   // Only the organiser chooses the length and looks for the free windows
   await expect(theo.getByLabel('Trip length')).toHaveCount(0)
   await expect(theo.getByRole('button', { name: 'Find free dates' })).toHaveCount(0)
-  for (let i = 0; i < 5; i++) await mia.getByRole('button', { name: 'Longer trip' }).click()
+  // The length starts on 1 day, so four taps on + make 5 days
+  await expect(mia.getByRole('group', { name: 'Trip length' })).toContainText('1 day')
+  await expect(theo.getByText('1 day', { exact: true })).toBeVisible()
+  await expect(mia.getByRole('button', { name: 'Shorter trip' })).toBeDisabled()
+  for (let i = 0; i < 4; i++) await mia.getByRole('button', { name: 'Longer trip' }).click()
   await expect(mia.getByRole('group', { name: 'Trip length' })).toContainText('5 days')
   await expect(theo.getByText('5 days', { exact: true })).toBeVisible()
   // Mia has not pressed "I'm done", so she is asked first: until she marks her days, she counts as free

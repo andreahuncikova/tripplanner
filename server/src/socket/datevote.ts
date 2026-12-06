@@ -48,7 +48,8 @@ export default function register(socket: AppSocket, { io, sessions, userId }: Ct
       if (!g || !sameId(g.adminUserId, userId) || g.phase !== 'date_vote') return;
       const r = g.dateRanges[data.idx];
       if (!r?.start || !r.end) return;
-      const dates = checkConfirmDates({ start: r.start, end: r.end }, data.start, g.tripDuration);
+      // A trip without a length counts as 1 day, as the Plan tab shows it and as when the free windows are found
+      const dates = checkConfirmDates({ start: r.start, end: r.end }, data.start, g.tripDuration ?? 1);
       if (!dates.ok) return;
       const label = formatTripLabel(dates.value.start, dates.value.days);
       g.dateRanges.forEach((x, i) => { x.selected = i === data.idx; });

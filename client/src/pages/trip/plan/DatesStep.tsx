@@ -11,6 +11,7 @@ import type { StepProps } from './step'
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 // The longest trip the organiser can set with + (the server allows up to 90 days)
 const MAX_DAYS = 30
+const daysText = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`
 
 // Step 2 from the mockups. In the old app these were two phases on separate screens: first everyone marked days,
 // then the organiser computed the free windows and the group voted. Now the calendar and the windows are side by side,
@@ -217,7 +218,9 @@ function FreeWindows({ plan, state, me, isOrganiser, organiser, whoDone }: StepP
   // the answer counts from the old length, and quick taps on + get lost (5 taps became 3 days in a test).
   const [tapped, setTapped] = useState<number | null>(null)
   if (tapped !== null && state.tripDuration === tapped) setTapped(null)
-  const tripDays = tapped ?? state.tripDuration
+  // Starts on 1 day instead of an empty "Length" (from the usability test on 6 Dec); the server counts a trip
+  // without a length as 1 day too, when it finds the free windows and when the dates are confirmed
+  const tripDays = tapped ?? state.tripDuration ?? 1
   const setLength = (days: number) => { setTapped(days); plan.setLength(days) }
   const top = leadingRange(state.dateRanges, tripDays)
   // Someone who has not marked anything looks free on every day, so the organiser is asked first
@@ -232,11 +235,11 @@ function FreeWindows({ plan, state, me, isOrganiser, organiser, whoDone }: StepP
         <h3 id="free-title" className="font-extrabold">Free for everyone</h3>
         {isOrganiser ? (
           <div role="group" aria-label="Trip length" title="Trip length" className="flex items-center gap-1 rounded-full bg-canvas p-1 text-sm">
-            <StepButton label="Shorter trip" disabled={!tripDays || tripDays <= 1} onClick={() => setLength((tripDays ?? 2) - 1)} path="M5 12h14" />
-            <span aria-live="polite" className="min-w-14 text-center font-bold">{tripDays ? `${tripDays} ${tripDays === 1 ? 'day' : 'days'}` : 'Length'}</span>
-            <StepButton label="Longer trip" disabled={!!tripDays && tripDays >= MAX_DAYS} onClick={() => setLength((tripDays ?? 0) + 1)} path="M12 5v14M5 12h14" />
+            <StepButton label="Shorter trip" disabled={tripDays <= 1} onClick={() => setLength(tripDays - 1)} path="M5 12h14" />
+            <span aria-live="polite" className="min-w-14 text-center font-bold">{daysText(tripDays)}</span>
+            <StepButton label="Longer trip" disabled={tripDays >= MAX_DAYS} onClick={() => setLength(tripDays + 1)} path="M12 5v14M5 12h14" />
           </div>
-        ) : <span className="text-sm text-muted"><span className="sr-only">Trip length: </span><strong className="text-roche">{tripDays ? `${tripDays} ${tripDays === 1 ? 'day' : 'days'}` : 'Length not chosen'}</strong></span>}
+        ) : <span className="text-sm text-muted"><span className="sr-only">Trip length: </span><strong className="text-roche">{daysText(tripDays)}</strong></span>}
       </div>
 
       {state.phase === 'calendar' ? (
@@ -255,7 +258,7 @@ function FreeWindows({ plan, state, me, isOrganiser, organiser, whoDone }: StepP
             ))}
             {!state.dateRanges.length && (
               <p className="rounded-md bg-canvas p-3.5 text-sm text-subtle">
-                There is no window when everyone is free{tripDays ? ` for ${tripDays} days` : ''}. Change your days{isOrganiser ? ', or choose a shorter trip and look again' : ''}.
+                There is no window when everyone is free for {daysText(tripDays)}. Change your days{isOrganiser ? ', or choose a shorter trip and look again' : ''}.
               </p>
             )}
           </div>
@@ -306,7 +309,7 @@ function FreeWindows({ plan, state, me, isOrganiser, organiser, whoDone }: StepP
   )
 }
 
-function WindowRow({ range: r, mine, tripDays, onVote }: { range: DateRange; mine: boolean; tripDays: number | null; onVote: () => void }) {
+function WindowRow({ range: r, mine, tripDays, onVote }: { range: DateRange; mine: boolean; tripDays: number; onVote: () => void }) {
   const ok = fits(r, tripDays)
   const length = daysIn(r.start, r.end)
   return (
@@ -326,9 +329,9 @@ function WindowRow({ range: r, mine, tripDays, onVote }: { range: DateRange; min
 
 // The organiser confirms the dates. A window longer than the trip lets them choose the first day.
 function ConfirmDates({ range, tripDays, onClose, onConfirm }: {
-  range: DateRange; tripDays: number | null; onClose: () => void; onConfirm: (start: string) => void
+  range: DateRange; tripDays: number; onClose: () => void; onConfirm: (start: string) => void
 }) {
-  const days = tripDays ?? daysIn(range.start, range.end)
+  const days = tripDays
   const starts = Array.from({ length: daysIn(range.start, range.end) - days + 1 }, (_, i) => addDays(range.start, i))
   const [start, setStart] = useState(starts[0])
   return (
