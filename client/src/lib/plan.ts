@@ -74,14 +74,16 @@ export function leadingRange(ranges: DateRange[], tripDays: number | null): numb
 // What "Go back a step" does, for the organiser's question. Steps the group skipped when the trip was created
 // are skipped going back too (as on the server), so some steps have nothing to go back to.
 export function backStep(t: Pick<TripState, 'phase' | 'datesKnown' | 'destinationKnown'>): { title: string; text: string } | null {
+  // Written so it does not sound like starting over (from the usability test on 6 Dec): first what stays,
+  // then the one thing that is removed. Only the data of the step the group goes back over is deleted (datevote.ts).
   if (t.phase === 'calendar' && !t.destinationKnown)
-    return { title: 'Back to the destination poll?', text: 'The group chooses the destination again, and the days everyone marked are deleted.' }
+    return { title: 'Go back to choosing the destination?', text: 'The places and their votes stay, so the group can confirm another one. Only the days everyone marked are cleared.' }
   if (t.phase === 'date_vote')
-    return { title: 'Back to marking days?', text: 'The free dates and their votes are deleted. The days everyone marked stay.' }
+    return { title: 'Go back to marking days?', text: 'The days everyone marked stay, so people can change them. Only the free dates and their votes are cleared.' }
   if (t.phase === 'done' && !t.datesKnown)
-    return { title: 'Back to voting on dates?', text: 'The confirmed dates are removed, and the activities in the itinerary are deleted.' }
+    return { title: 'Go back to voting on dates?', text: 'The free dates and the votes stay, so you can confirm other dates. The confirmed dates and the activities in the itinerary are removed. Stays, transport and the budget stay.' }
   if (t.phase === 'done' && !t.destinationKnown)
-    return { title: 'Back to the destination poll?', text: 'The destination is removed, and the activities in the itinerary are deleted.' }
+    return { title: 'Go back to choosing the destination?', text: 'Your dates stay. The destination and the activities in the itinerary are removed. Stays, transport and the budget stay.' }
   return null
 }
 

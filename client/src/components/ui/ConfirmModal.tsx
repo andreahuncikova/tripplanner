@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Button } from './Button'
 import { Modal } from './Modal'
+import { cn } from '../../lib/cn'
 
 export interface ConfirmModalProps {
   open: boolean
@@ -10,8 +11,8 @@ export interface ConfirmModalProps {
   // The label of the button that does it, e.g. "Leave trip"
   confirm: string
   onConfirm: () => Promise<void> | void
-  // danger: leaving, deleting, going back a step; primary: confirming the trip dates
-  tone?: 'danger' | 'primary'
+  // danger: leaving, deleting; caution: going back a step (only one step's data is cleared); primary: confirming the trip dates
+  tone?: 'danger' | 'caution' | 'primary'
   // Extra fields above the buttons, e.g. the first day of the trip
   children?: ReactNode
 }
@@ -33,9 +34,10 @@ export function ConfirmModal({ open, onClose, title, text, confirm, onConfirm, t
     }
   }
 
-  // A round icon above the title: a red "!" before something that deletes, a blue tick before confirming
-  const icon = tone === 'danger' ? (
-    <span className="flex size-12 items-center justify-center rounded-full bg-danger-light text-danger">
+  // A round icon above the title: a red "!" before something that deletes, a blue "!" before something to think about
+  // with a black button, a blue tick before confirming
+  const icon = tone !== 'primary' ? (
+    <span className={cn('flex size-12 items-center justify-center rounded-full', tone === 'danger' ? 'bg-danger-light text-danger' : 'bg-ciel-light text-sommet')}>
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M12 7v6M12 17h.01" /></svg>
     </span>
   ) : (

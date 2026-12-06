@@ -120,6 +120,8 @@ function BackStep({ plan, state }: Pick<StepProps, 'plan' | 'state'>) {
         title={step.title}
         text={`${step.text} Everyone in the trip sees the change.`}
         confirm="Go back"
+        // A blue "!" and a black button, not red: the text says what stays, and red made it look like starting over
+        tone="caution"
         onConfirm={() => { plan.back(); setOpen(false) }}
       />
     </>

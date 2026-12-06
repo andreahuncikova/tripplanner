@@ -159,7 +159,10 @@ test('everyone marks busy days, the organiser finds free windows and confirms th
   // The organiser can go back a step after a question; the group then votes again
   await expect(theo.getByRole('button', { name: 'Go back a step' })).toHaveCount(0)
   await mia.getByRole('button', { name: 'Go back a step' }).click()
-  await mia.getByRole('dialog', { name: 'Back to voting on dates?' }).getByRole('button', { name: 'Go back' }).click()
+  // The question says first what stays, so it does not sound like starting over
+  const back = mia.getByRole('dialog', { name: 'Go back to voting on dates?' })
+  await expect(back).toContainText('The free dates and the votes stay')
+  await back.getByRole('button', { name: 'Go back' }).click()
   await expect(theo.getByRole('button', { name: /^Vote for 1 – 9 / })).toBeVisible()
   expect(await summary(mia, code)).toMatchObject({ phase: 'date_vote', finalDate: null })
 })
