@@ -8,6 +8,7 @@ import Dashboard from './pages/Dashboard'
 import JoinTrip from './pages/JoinTrip'
 import NewTrip from './pages/NewTrip'
 import NotFound from './pages/NotFound'
+import ErrorPage from './pages/ErrorPage'
 import Profile from './pages/Profile'
 import ConfirmEmail from './pages/ConfirmEmail'
 import ResetPassword from './pages/ResetPassword'
@@ -21,6 +22,8 @@ export const router = createBrowserRouter([
   {
     path: '/',
     element: <App />,
+    // A screen that crashes shows this page instead of an empty white page
+    errorElement: <ErrorPage />,
     children: [
       { index: true,   element: <Landing /> },
       { path: 'login', element: <Login /> },
