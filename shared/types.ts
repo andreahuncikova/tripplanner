@@ -125,6 +125,7 @@ export interface Transport {
   to: string                  // "Denpasar"
   date: string                // a day of the trip, "YYYY-MM-DD"
   time?: string | null        // when it leaves, "HH:MM"
+  arriveTime?: string | null  // when it arrives, "HH:MM"; earlier than time means the next day
   link?: string | null        // the booking or the ticket
   price?: { amount: number; currency: string } | null
   // The expense made from it with "Add to budget", so it is not added twice
@@ -138,6 +139,7 @@ export interface TransportInput {
   to: string
   date: string
   time?: string
+  arriveTime?: string
   link?: string
   price?: { amount: number; currency: string } | null
 }

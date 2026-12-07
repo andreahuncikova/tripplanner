@@ -363,13 +363,13 @@ export function checkActivity(body: unknown, trip: { start: string; end: string 
 
 // ── Transport ─────────────────────────────────────────
 // A flight, train, bus or car ride from the Transport form on the Stays tab. The day must be a day of the trip,
-// so it shows in the Itinerary; the time, the link and the price are optional. The link must be a web address,
+// so it shows in the Itinerary; the times, the link and the price are optional. The link must be a web address,
 // because it is opened as a link (a "javascript:" address would run code).
 const TRANSPORT_KINDS = ['flight', 'train', 'bus', 'car'] as const;
 const TRANSPORT_PLACE_MAX = 60;
 const LINK_MAX = 500;
 export interface CheckedTransport {
-  kind: typeof TRANSPORT_KINDS[number]; from: string; to: string; date: string; time: string | null; link: string | null;
+  kind: typeof TRANSPORT_KINDS[number]; from: string; to: string; date: string; time: string | null; arriveTime: string | null; link: string | null;
   price: { amount: number; currency: string } | null;
 }
 export function checkTransport(body: unknown, trip: { start: string; end: string }, groupCurrency: string): Result<CheckedTransport> {
@@ -382,8 +382,13 @@ export function checkTransport(body: unknown, trip: { start: string; end: string
   if (from.length > TRANSPORT_PLACE_MAX || to.length > TRANSPORT_PLACE_MAX) return { ok: false, error: `A place can have at most ${TRANSPORT_PLACE_MAX} characters` };
   const date = text(b.date).trim();
   if (!isDay(date) || date < trip.start || date > trip.end) return { ok: false, error: 'Please choose a day of the trip' };
+  const isTime = (t: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
   const time = text(b.time).trim() || null;
-  if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return { ok: false, error: 'Please choose a time' };
+  if (time && !isTime(time)) return { ok: false, error: 'Please choose a time' };
+  // The arrival is only shown next to the departure; earlier than the departure means the next day
+  const arriveTime = text(b.arriveTime).trim() || null;
+  if (arriveTime && !isTime(arriveTime)) return { ok: false, error: 'Please choose a time' };
+  if (arriveTime && !time) return { ok: false, error: 'Please choose the departure time too' };
 
   let link: string | null = text(b.link).trim() || null;
   if (link) {
@@ -406,7 +411,7 @@ export function checkTransport(body: unknown, trip: { start: string; end: string
     if (!Number.isFinite(units) || units <= 0 || units / factor > EXPENSE_MAX) return { ok: false, error: 'Please enter a price above zero, or leave it empty' };
     price = { amount: units / factor, currency };
   }
-  return { ok: true, value: { kind, from, to, date, time, link, price } };
+  return { ok: true, value: { kind, from, to, date, time, arriveTime, link, price } };
 }
 
 // ── Expenses ──────────────────────────────────────────

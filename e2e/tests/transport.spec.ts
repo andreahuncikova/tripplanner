@@ -41,7 +41,8 @@ test('transport added on the Transport tab shows on its day in the itinerary, an
   await dialog.getByLabel('From').fill('Ubud')
   await dialog.getByLabel('To').fill('Uluwatu')
   await dialog.getByLabel('Day').selectOption('2027-03-13')
-  await dialog.getByLabel('Time').fill('09:15')
+  await dialog.getByLabel('Departure').fill('09:15')
+  await dialog.getByLabel('Arrival').fill('11:40')
   // A link that is no web address is refused with the reason
   await dialog.getByLabel('Booking link').fill('javascript:alert(1)')
   await dialog.getByLabel('Price').fill('48')
@@ -50,13 +51,13 @@ test('transport added on the Transport tab shows on its day in the itinerary, an
   await dialog.getByLabel('Booking link').fill('https://tickets.invalid/ABC123')
   await dialog.getByRole('button', { name: 'Add', exact: true }).click()
   await expect(dialog).toBeHidden()
-  await expect(transport).toContainText('Ubud → UluwatuTrain · 13 Mar · 09:15 · €48')
+  await expect(transport).toContainText('Ubud → UluwatuTrain · 13 Mar · 09:15 – 11:40 · €48')
   await expect(transport.getByRole('link', { name: 'Open booking' })).toHaveAttribute('href', 'https://tickets.invalid/ABC123')
 
   // Theo sees it at once on the second day of the itinerary, above the activities, but cannot change it
   await theo.getByRole('group', { name: 'Days of the trip' }).getByRole('button', { name: /^Saturday 13 March/ }).click()
   const rides = theo.getByRole('list', { name: 'Transport on Saturday 13 March' })
-  await expect(rides).toContainText('09:15Ubud → UluwatuTrain · open booking')
+  await expect(rides).toContainText('09:15Ubud → UluwatuTrain · arrives 11:40 · open booking')
   await theo.goto(`/trips/${code}/transport`)
   await expect(theo.getByRole('region', { name: 'Transport', exact: true }).getByRole('button', { name: 'Change Ubud → Uluwatu' })).toHaveCount(0)
 
@@ -77,9 +78,13 @@ test('transport added on the Transport tab shows on its day in the itinerary, an
   await transport.getByRole('button', { name: 'Change Ubud → Uluwatu' }).click()
   const change = mia.getByRole('dialog', { name: 'Change transport' })
   await change.getByLabel('Day').selectOption('2027-03-14')
+  // A night train: arriving earlier than it leaves means the next day
+  await change.getByLabel('Departure').fill('22:10')
+  await change.getByLabel('Arrival').fill('07:05')
+  await expect(change).toContainText('The next day.')
   await change.getByRole('button', { name: 'Save' }).click()
   await expect(change).toBeHidden()
-  await expect(transport).toContainText('14 Mar')
+  await expect(transport).toContainText('14 Mar · 22:10 – 07:05 (next day)')
   await transport.getByRole('button', { name: 'Change Ubud → Uluwatu' }).click()
   await change.getByRole('button', { name: 'Remove' }).click()
   await expect(transport).toContainText('No transport yet')

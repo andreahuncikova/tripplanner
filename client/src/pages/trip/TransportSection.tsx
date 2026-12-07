@@ -10,7 +10,7 @@ import type { TripPlan } from '../../socket/useTripPlan'
 import ExpenseDialog, { type ExpenseDraft } from './budget/ExpenseDialog'
 import { shortDayText } from './stayFormat'
 import EmptyGuide from './EmptyGuide'
-import { byDate, KINDS, kindLabel, route } from './transportFormat'
+import { byDate, KINDS, kindLabel, nextDay, route, times } from './transportFormat'
 
 type TripDays = { start: string; end: string }
 
@@ -70,7 +70,7 @@ export function TransportList({ plan, state, tripDays }: { plan: TripPlan; state
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <strong className="wrap-anywhere">{route(t)}</strong>
                 <span className="text-sm text-muted">
-                  {kindLabel(t.kind)} · {shortDayText(t.date)}{t.time && ` · ${t.time}`}
+                  {kindLabel(t.kind)} · {shortDayText(t.date)}{t.time && ` · ${times(t)}`}
                   {t.price && <> · <span className="font-semibold text-roche">{formatMoney(t.price.amount, t.price.currency)}</span></>}
                 </span>
                 <span className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm font-semibold">
@@ -132,7 +132,9 @@ export function TransportOnDay({ transport: t }: { transport: Transport }) {
       <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-sm bg-ciel/15 text-ciel"><TransportIcon kind={t.kind} /></span>
       <span className="flex min-w-0 flex-1 flex-col">
         <strong className="wrap-anywhere">{route(t)}</strong>
-        <span className="text-xs text-white/70">{kindLabel(t.kind)}{t.link && ' · open booking'}</span>
+        <span className="text-xs text-white/70">
+          {kindLabel(t.kind)}{t.time && t.arriveTime && ` · arrives ${t.arriveTime}${nextDay(t) ? ' next day' : ''}`}{t.link && ' · open booking'}
+        </span>
       </span>
     </>
   )
@@ -148,7 +150,7 @@ const field = cn(
   'focus:border-sommet focus:ring-1 focus:ring-sommet focus:outline-none',
 )
 
-// Add or change a ride: what, from → to, the day of the trip and the time, the booking link and the price
+// Add or change a ride: what, from → to, the day of the trip, when it leaves and arrives, the booking link and the price
 function TransportModal({ editing, plan, tripDays, currency: groupCurrency, onClose }: {
   editing: Transport | 'new' | null; plan: TripPlan; tripDays: TripDays; currency: string; onClose: () => void
 }) {
@@ -165,6 +167,7 @@ function TransportModal({ editing, plan, tripDays, currency: groupCurrency, onCl
   const [to, setTo] = useState(old?.to ?? '')
   const [date, setDate] = useState(old?.date ?? days[0])
   const [time, setTime] = useState(old?.time ?? '')
+  const [arriveTime, setArriveTime] = useState(old?.arriveTime ?? '')
   const [link, setLink] = useState(old?.link ?? '')
   const [priceText, setPriceText] = useState(old?.price ? String(old.price.amount) : '')
   const [currency, setCurrency] = useState(old?.price?.currency ?? groupCurrency)
@@ -186,7 +189,7 @@ function TransportModal({ editing, plan, tripDays, currency: groupCurrency, onCl
     if (busy) return
     const amount = parseAmount(priceText)
     if (priceText.trim() && !(amount > 0)) return setError('Please enter a price above zero, or leave it empty')
-    const input: TransportInput = { kind, from, to, date, time, link, price: priceText.trim() ? { amount, currency } : null }
+    const input: TransportInput = { kind, from, to, date, time, arriveTime, link, price: priceText.trim() ? { amount, currency } : null }
     run(() => (old ? plan.editTransport(old._id, input) : plan.addTransport(input)), old ? 'Transport saved' : 'Transport added')
   }
 
@@ -214,14 +217,16 @@ function TransportModal({ editing, plan, tripDays, currency: groupCurrency, onCl
           <Input label="From" placeholder="e.g. Copenhagen" maxLength={60} required autoComplete="off" value={from} onChange={e => setFrom(e.target.value)} />
           <Input label="To" placeholder="e.g. Denpasar" maxLength={60} required autoComplete="off" value={to} onChange={e => setTo(e.target.value)} />
         </div>
-        <div className="grid grid-cols-[1fr_8.5rem] gap-3">
-          <label className="flex min-w-0 flex-col gap-2">
-            <span className="text-sm font-bold">Day</span>
-            <select value={date} onChange={e => setDate(e.target.value)} className={field}>
-              {days.map((d, i) => <option key={d} value={d}>Day {i + 1} · {DAY.format(new Date(d + 'T12:00:00Z'))}</option>)}
-            </select>
-          </label>
-          <Input label="Time" type="time" value={time} onChange={e => setTime(e.target.value)} />
+        <label className="flex min-w-0 flex-col gap-2">
+          <span className="text-sm font-bold">Day</span>
+          <select value={date} onChange={e => setDate(e.target.value)} className={field}>
+            {days.map((d, i) => <option key={d} value={d}>Day {i + 1} · {DAY.format(new Date(d + 'T12:00:00Z'))}</option>)}
+          </select>
+        </label>
+        {/* An arrival earlier than the departure is read as the next day, e.g. a night flight */}
+        <div className="grid grid-cols-2 gap-3">
+          <Input label="Departure" type="time" value={time} onChange={e => setTime(e.target.value)} />
+          <Input label="Arrival" type="time" value={arriveTime} onChange={e => setArriveTime(e.target.value)} hint={arriveTime && time && arriveTime < time ? 'The next day.' : undefined} />
         </div>
         <Input label="Booking link" placeholder="Optional" type="url" inputMode="url" autoComplete="off" value={link} onChange={e => setLink(e.target.value)} />
         <div className="flex gap-2.5">
