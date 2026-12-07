@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import type { ActivityInput, ActivityResult, ExpenseInput, ExpenseResult, PaymentResult, TransportInput, TransportResult, TripState } from '@shared/types'
+import type { ActivityInput, ActivityResult, ExpenseInput, ExpenseResult, PaymentResult, TransportInput, TransportResult, TripState, WindowResult } from '@shared/types'
 import { useAuth } from '../auth/useAuth'
 import { useSocket } from './useSocket'
 
@@ -13,7 +13,8 @@ export interface TripPlan {
   // All the days the user cannot travel, as "YYYY-MM-DD"
   setUnavailable: (days: string[]) => void
   setDone: (done: boolean) => void
-  setWindow: (start: string, end: string) => void
+  // The months the trip could happen in, "YYYY-MM"; resolves with an error message, or null when saved
+  setWindow: (fromMonth: string, toMonth: string) => Promise<string | null>
   setLength: (days: number) => void
   findFreeDates: () => void
   voteRange: (index: number) => void
@@ -106,7 +107,6 @@ export function useTripPlan(code: string): TripPlan {
     approve: (id: string) => socket?.emit('dest:approve', id),
     removeDestination: (id: string) => socket?.emit('dest:remove', id),
     setDone: (done: boolean) => socket?.emit(done ? 'avail:ready' : 'avail:unready'),
-    setWindow: (start: string, end: string) => socket?.emit('trip:setWindow', { start, end }),
     setLength: (days: number) => socket?.emit('trip:setDuration', days),
     findFreeDates: () => socket?.emit('avail:compute'),
     voteRange: (idx: number) => socket?.emit('range:vote', idx),
@@ -177,6 +177,13 @@ export function useTripPlan(code: string): TripPlan {
     }
   }, [socket])
 
+  // The months, answered the same way
+  const setWindow = useCallback((fromMonth: string, toMonth: string) => new Promise<string | null>(resolve => {
+    if (!socket?.connected) return resolve('You are offline — please try again')
+    socket.timeout(SAVE_TIMEOUT_MS).emit('trip:setWindow', { fromMonth, toMonth }, (err: Error | null, result: WindowResult) =>
+      resolve(err ? 'The server did not answer — please try again' : 'error' in result ? result.error : null))
+  }), [socket])
+
   // Transport, answered the same way
   const transports = useMemo(() => {
     const done = (resolve: (r: string | null) => void) => (err: Error | null, result: TransportResult) =>
@@ -198,5 +205,5 @@ export function useTripPlan(code: string): TripPlan {
     }
   }, [socket])
 
-  return { state, setUnavailable, ...expenses, ...activities, ...payments, ...transports, ...actions }
+  return { state, setUnavailable, setWindow, ...expenses, ...activities, ...payments, ...transports, ...actions }
 }

@@ -125,6 +125,7 @@ export interface Transport {
   to: string                  // "Denpasar"
   date: string                // a day of the trip, "YYYY-MM-DD"
   time?: string | null        // when it leaves, "HH:MM"
+  arriveTime?: string | null  // when it arrives, "HH:MM"; earlier than time means the next day
   link?: string | null        // the booking or the ticket
   price?: { amount: number; currency: string } | null
   // The expense made from it with "Add to budget", so it is not added twice
@@ -138,10 +139,12 @@ export interface TransportInput {
   to: string
   date: string
   time?: string
+  arriveTime?: string
   link?: string
   price?: { amount: number; currency: string } | null
 }
 export type TransportResult = { ok: true } | { error: string }
+export type WindowResult = { ok: true } | { error: string }
 
 export interface Expense {
   _id: string
@@ -271,7 +274,8 @@ export interface ClientToServerEvents {
   'dest:edit': (data: { id: string; name: string }) => void
   'dest:remove': (destId: string) => void
 
-  'trip:setWindow': (data: { start: string; end: string }) => void
+  // The organiser changes the months ("YYYY-MM") while the group marks days; answered like the activities
+  'trip:setWindow': (data: { fromMonth: string; toMonth: string }, ack: (result: WindowResult) => void) => void
   'avail:set': (dates: string[]) => void
   'avail:ready': () => void
   'avail:unready': () => void

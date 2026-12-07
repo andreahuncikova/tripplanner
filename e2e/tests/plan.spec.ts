@@ -40,6 +40,29 @@ const datesHeading = (page: Page) => page.getByRole('heading', { name: "Mark the
 const sectionLink = (page: Page, name: string) => page.getByRole('link', { name: new RegExp(`^${name}`) }).first()
 const currentStep = (page: Page) => page.getByRole('list', { name: 'Planning steps' }).locator('[aria-current="step"]')
 
+test('the places are listed by votes, and a tie goes to the place the organiser voted for', async ({ browser }) => {
+  const month = monthFromNow(2)
+  const { mia, theo } = await planWithTwo(browser, { name: 'Summer', dates: { mode: 'find', fromMonth: month, toMonth: month } })
+  for (const place of ['Paris', 'Barcelona', 'Lisbon']) {
+    await mia.getByLabel('Suggest a place').fill(place)
+    await mia.getByRole('button', { name: 'Add', exact: true }).click()
+    await expect(mia.getByRole('button', { name: new RegExp(`^${place}`) })).toBeVisible()
+  }
+  const places = (page: Page) => page.getByRole('group', { name: 'Destinations' }).locator('button[aria-pressed]')
+  // Without votes they stay in the order they were suggested
+  await expect(places(theo)).toHaveText([/Paris/, /Barcelona/, /Lisbon/])
+
+  // Theo's vote moves Lisbon to the top for both
+  await theo.getByRole('button', { name: /^Lisbon/ }).click()
+  await expect(places(mia)).toHaveText([/Lisbon/, /Paris/, /Barcelona/])
+  await expect(places(theo)).toHaveText([/Lisbon/, /Paris/, /Barcelona/])
+
+  // 1 vote each: the organiser's place comes first, the one the Confirm button names
+  await mia.getByRole('button', { name: /^Barcelona/ }).click()
+  await expect(places(theo)).toHaveText([/Barcelona/, /Lisbon/, /Paris/])
+  await expect(mia.getByRole('button', { name: 'Confirm Barcelona as destination' })).toBeVisible()
+})
+
 test('the group suggests places and votes, and the organiser confirms the winner', async ({ browser }) => {
   const month = monthFromNow(2)
   const { mia, theo, code } = await planWithTwo(browser, { name: 'Summer', dates: { mode: 'find', fromMonth: month, toMonth: month } })
@@ -169,6 +192,32 @@ test('everyone marks busy days, the organiser finds free windows and confirms th
   await back.getByRole('button', { name: 'Go back' }).click()
   await expect(theo.getByRole('button', { name: /^Vote for 1 – 9 / })).toBeVisible()
   expect(await summary(mia, code)).toMatchObject({ phase: 'date_vote', finalDate: null })
+})
+
+test('the organiser can change the months while the group marks days, but not after the free windows are found', async ({ browser }) => {
+  const month = monthFromNow(2), next = monthFromNow(3)
+  const { mia, theo } = await planWithTwo(browser, { name: 'Lisbon weekend', destination: 'Lisbon', dates: { mode: 'find', fromMonth: month, toMonth: month } })
+  await expect(datesHeading(theo)).toBeVisible()
+  await theo.getByRole('button', { name: "I'm done" }).click()
+  await expect(mia.getByText('1 of 2 done')).toBeVisible()
+  // Only the organiser has the button
+  await expect(theo.getByRole('button', { name: 'Change months' })).toHaveCount(0)
+
+  await mia.getByRole('button', { name: 'Change months' }).click()
+  const dialog = mia.getByRole('dialog', { name: 'Change the months' })
+  await dialog.getByLabel('To', { exact: true }).selectOption(next)
+  await dialog.getByRole('button', { name: 'Save months' }).click()
+  await expect(dialog).toBeHidden()
+  // Theo can go to the new month at once, and checks the new days: he is no longer done
+  await theo.getByRole('button', { name: 'Next month' }).click()
+  await expect(theo.locator(`[data-day="${next}-10"]`)).toBeVisible()
+  await expect(mia.getByText('0 of 2 done')).toBeVisible()
+
+  // Once the free windows are found, the months stay
+  await mia.getByRole('button', { name: 'Find free dates' }).click()
+  await mia.getByRole('dialog', { name: 'Find free dates now?' }).getByRole('button', { name: 'Find free dates' }).click()
+  await expect(mia.getByRole('heading', { name: /Vote for your dates/ })).toBeVisible()
+  await expect(mia.getByRole('button', { name: 'Change months' })).toHaveCount(0)
 })
 
 test('a day in the past cannot be marked', async ({ browser }) => {

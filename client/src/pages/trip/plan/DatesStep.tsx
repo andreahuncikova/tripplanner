@@ -1,10 +1,12 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useId, useMemo, useState, type ReactNode } from 'react'
 import type { DateRange, Member } from '@shared/types'
 import { cn } from '../../../lib/cn'
 import {
   addDays, dayKey, dayLabel, daysIn, fits, leadingRange, monthGrid, monthName, names, rangeText, votesText, windowMonths,
 } from '../../../lib/plan'
-import { Avatar, Button, ConfirmModal } from '../../../components/ui'
+import { Avatar, Button, ConfirmModal, Modal } from '../../../components/ui'
+import { MAX_WINDOW_MONTHS, monthsBetween, nextMonths } from '../../../lib/months'
+import { ItineraryIcon } from '../../../components/layout/icons'
 import { StepCard } from './StepGuide'
 import type { StepProps } from './step'
 
@@ -80,8 +82,9 @@ export default function DatesStep(props: StepProps) {
 // unmarks it as a day the user cannot travel. The days show the whole group, the way the Itinerary shows the days
 // of the trip: everyone is free (a dark number under a blue line), someone else can't (greyed out, with a dot in the
 // colour of each of them), or you can't (filled dark).
-function Calendar({ plan, state, me }: StepProps) {
+function Calendar({ plan, state, me, isOrganiser }: StepProps) {
   const imDone = state.readyUserIds.includes(me)
+  const [changing, setChanging] = useState(false)
   const months = useMemo(() => windowMonths(state.tripWindowStart!, state.tripWindowEnd!), [state.tripWindowStart, state.tripWindowEnd])
   const [index, setIndex] = useState(0)
   const month = months[Math.min(index, months.length - 1)]
@@ -110,6 +113,13 @@ function Calendar({ plan, state, me }: StepProps) {
     <div className="flex min-w-0 flex-col gap-3 rounded-xl bg-white p-4 shadow-card lg:min-h-0 lg:p-5">
       <div className="flex items-center gap-1">
         <p className="flex-1 text-lg font-extrabold">{monthName.format(new Date(month + '-15T12:00:00'))}</p>
+        {/* A light blue button with a calendar, so the organiser sees it (a text link was missed). Only while the group
+            marks days: once the free windows are found, the months stay. Phones have room only for "Months". */}
+        {isOrganiser && state.phase === 'calendar' && (
+          <Button variant="soft" size="sm" aria-label="Change months" onClick={() => setChanging(true)} className="mr-1 shrink-0 gap-1.5 px-3 [&_svg]:size-4">
+            <ItineraryIcon /><span aria-hidden="true" className="sm:hidden">Months</span><span aria-hidden="true" className="hidden sm:inline">Change months</span>
+          </Button>
+        )}
         {months.length > 1 && (
           <>
             <MonthButton label="Previous month" disabled={index === 0} onClick={() => setIndex(i => i - 1)} path="M15 18l-6-6 6-6" />
@@ -183,6 +193,9 @@ function Calendar({ plan, state, me }: StepProps) {
           </Button>
         )}
       </div>
+      <Modal open={changing} onClose={() => setChanging(false)} title="Change the months">
+        {changing && <ChangeMonths plan={plan} state={state} onClose={() => setChanging(false)} />}
+      </Modal>
     </div>
   )
 }
@@ -382,31 +395,75 @@ function ConfirmDates({ range, tripDays, onClose, onConfirm }: {
   )
 }
 
+// The From and To months, as on the New trip screen: from this month, at most 12 months in total
+function MonthFields({ from, to, onChange }: { from: string; to: string; onChange: (from: string, to: string) => void }) {
+  const id = useId()
+  const options = useMemo(() => nextMonths(24), [])
+  const toOptions = options.filter(o => o.value >= from && monthsBetween(from, o.value) <= MAX_WINDOW_MONTHS)
+  const changeFrom = (value: string) => onChange(value, to < value || monthsBetween(value, to) > MAX_WINDOW_MONTHS ? value : to)
+  return (
+    <div className="flex gap-2.5">
+      {[
+        { label: 'From', value: from, set: changeFrom, list: options },
+        { label: 'To', value: to, set: (v: string) => onChange(from, v), list: toOptions },
+      ].map(f => (
+        <div key={f.label} className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <label htmlFor={`${id}-${f.label}`} className="text-sm font-bold">{f.label}</label>
+          <select id={`${id}-${f.label}`} value={f.value} onChange={e => f.set(e.target.value)} className="select rounded-md border border-line-strong bg-white py-2.5 pl-3 text-base text-roche">
+            {f.list.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 // Trips from the old app can start without months. The organiser chooses them, as on the New trip screen.
 function ChooseMonths({ plan, isOrganiser, organiser }: StepProps) {
-  const options = useMemo(() => Array.from({ length: 12 }, (_, i) => {
-    const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + i)
-    return { value: dayKey(d).slice(0, 7), label: monthName.format(d) }
-  }), [])
+  const options = useMemo(() => nextMonths(3), [])
   const [from, setFrom] = useState(options[1].value)
   const [to, setTo] = useState(options[2].value)
+  const [error, setError] = useState('')
 
   if (!isOrganiser) return <p className="rounded-lg bg-white p-4 shadow-card text-sm text-subtle">{organiser} chooses the months the trip could happen in first.</p>
   return (
     <section aria-labelledby="months-title" className="flex flex-col gap-3 rounded-lg bg-white p-4 shadow-card">
       <h2 id="months-title" className="text-lg font-extrabold">Which months could work?</h2>
-      <div className="flex gap-2.5">
-        {[{ label: 'From', value: from, set: setFrom, list: options }, { label: 'To', value: to, set: setTo, list: options.filter(o => o.value >= from) }].map(f => (
-          <label key={f.label} className="flex min-w-0 flex-1 flex-col gap-1 text-xs font-bold text-subtle">
-            {f.label}
-            <select value={f.value} onChange={e => f.set(e.target.value)} className="select rounded-md border border-line-strong bg-white py-2.5 pl-3 text-sm font-normal text-roche">
-              {f.list.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-            </select>
-          </label>
-        ))}
-      </div>
-      {/* The server moves the end to the real last day of that month */}
-      <Button onClick={() => plan.setWindow(`${from}-01`, `${to < from ? from : to}-28`)}>Save months</Button>
+      <MonthFields from={from} to={to} onChange={(f, t) => { setFrom(f); setTo(t) }} />
+      {error && <p role="alert" className="text-sm font-semibold text-danger">{error}</p>}
+      <Button onClick={async () => setError(await plan.setWindow(from, to) ?? '')}>Save months</Button>
     </section>
+  )
+}
+
+// The organiser changes the months while the group marks days (not later: the free windows are found from them).
+// Days marked outside the new months are removed; with new days added, everyone presses "I'm done" again.
+function ChangeMonths({ plan, state, onClose }: Pick<StepProps, 'plan' | 'state'> & { onClose: () => void }) {
+  const [from, setFrom] = useState(state.tripWindowStart!.slice(0, 7))
+  const [to, setTo] = useState(state.tripWindowEnd!.slice(0, 7))
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const unchanged = from === state.tripWindowStart!.slice(0, 7) && to === state.tripWindowEnd!.slice(0, 7)
+
+  async function save() {
+    setBusy(true)
+    const problem = await plan.setWindow(from, to)
+    setBusy(false)
+    if (problem) return setError(problem)
+    onClose()
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <MonthFields from={from} to={to} onChange={(f, t) => { setFrom(f); setTo(t); setError('') }} />
+      <p className="text-sm text-subtle">
+        Days marked outside these months are removed. If you add months, everyone checks the new days and presses I'm done again.
+      </p>
+      {error && <p role="alert" className="rounded-md bg-danger-light px-4 py-3 text-sm font-semibold text-danger">{error}</p>}
+      <div className="grid grid-cols-2 gap-2.5">
+        <Button variant="secondary" onClick={onClose}>Cancel</Button>
+        <Button onClick={save} disabled={busy || unchanged}>{busy ? 'Saving…' : 'Save months'}</Button>
+      </div>
+    </div>
   )
 }

@@ -181,17 +181,26 @@ export function checkNewTrip(body: unknown, today = new Date().toISOString().sli
     if (!checked.ok) return checked;
     knownDates = checked.value;
   } else if (dates.mode === 'find') {
-    const from = text(dates.fromMonth), to = text(dates.toMonth);
-    if (!isMonth(from) || !isMonth(to)) return { ok: false, error: 'Please choose the months the trip could happen in' };
-    if (from < today.slice(0, 7)) return { ok: false, error: 'The months cannot be in the past' };
-    if (to < from) return { ok: false, error: 'The last month cannot be before the first month' };
-    const months = (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5)) - Number(from.slice(5)) + 1;
-    if (months > MAX_WINDOW_MONTHS) return { ok: false, error: `Please choose at most ${MAX_WINDOW_MONTHS} months` };
-    window = { start: `${from}-01`, end: lastDayOf(to) };
+    const checked = checkWindowMonths(dates, today);
+    if (!checked.ok) return checked;
+    window = checked.value;
   }
   // No dates at all (older clients): the group sets the months later, as in the old app
 
   return { ok: true, value: { name, destination: destination || null, knownDates, window, currency } };
+}
+
+// The months the trip could happen in ("YYYY-MM"), on the New trip screen and when the organiser changes them
+// during the Availability step. Gives the first and the last day of the window.
+export function checkWindowMonths(body: unknown, today = new Date().toISOString().slice(0, 10)): Result<{ start: string; end: string }> {
+  const b = (body ?? {}) as Record<string, unknown>;
+  const from = text(b.fromMonth), to = text(b.toMonth);
+  if (!isMonth(from) || !isMonth(to)) return { ok: false, error: 'Please choose the months the trip could happen in' };
+  if (from < today.slice(0, 7)) return { ok: false, error: 'The months cannot be in the past' };
+  if (to < from) return { ok: false, error: 'The last month cannot be before the first month' };
+  const months = (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5)) - Number(from.slice(5)) + 1;
+  if (months > MAX_WINDOW_MONTHS) return { ok: false, error: `Please choose at most ${MAX_WINDOW_MONTHS} months` };
+  return { ok: true, value: { start: `${from}-01`, end: lastDayOf(to) } };
 }
 
 // ── Trip settings ─────────────────────────────────────
@@ -363,13 +372,13 @@ export function checkActivity(body: unknown, trip: { start: string; end: string 
 
 // ── Transport ─────────────────────────────────────────
 // A flight, train, bus or car ride from the Transport form on the Stays tab. The day must be a day of the trip,
-// so it shows in the Itinerary; the time, the link and the price are optional. The link must be a web address,
+// so it shows in the Itinerary; the times, the link and the price are optional. The link must be a web address,
 // because it is opened as a link (a "javascript:" address would run code).
 const TRANSPORT_KINDS = ['flight', 'train', 'bus', 'car'] as const;
 const TRANSPORT_PLACE_MAX = 60;
 const LINK_MAX = 500;
 export interface CheckedTransport {
-  kind: typeof TRANSPORT_KINDS[number]; from: string; to: string; date: string; time: string | null; link: string | null;
+  kind: typeof TRANSPORT_KINDS[number]; from: string; to: string; date: string; time: string | null; arriveTime: string | null; link: string | null;
   price: { amount: number; currency: string } | null;
 }
 export function checkTransport(body: unknown, trip: { start: string; end: string }, groupCurrency: string): Result<CheckedTransport> {
@@ -382,8 +391,13 @@ export function checkTransport(body: unknown, trip: { start: string; end: string
   if (from.length > TRANSPORT_PLACE_MAX || to.length > TRANSPORT_PLACE_MAX) return { ok: false, error: `A place can have at most ${TRANSPORT_PLACE_MAX} characters` };
   const date = text(b.date).trim();
   if (!isDay(date) || date < trip.start || date > trip.end) return { ok: false, error: 'Please choose a day of the trip' };
+  const isTime = (t: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
   const time = text(b.time).trim() || null;
-  if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return { ok: false, error: 'Please choose a time' };
+  if (time && !isTime(time)) return { ok: false, error: 'Please choose a time' };
+  // The arrival is only shown next to the departure; earlier than the departure means the next day
+  const arriveTime = text(b.arriveTime).trim() || null;
+  if (arriveTime && !isTime(arriveTime)) return { ok: false, error: 'Please choose a time' };
+  if (arriveTime && !time) return { ok: false, error: 'Please choose the departure time too' };
 
   let link: string | null = text(b.link).trim() || null;
   if (link) {
@@ -406,7 +420,7 @@ export function checkTransport(body: unknown, trip: { start: string; end: string
     if (!Number.isFinite(units) || units <= 0 || units / factor > EXPENSE_MAX) return { ok: false, error: 'Please enter a price above zero, or leave it empty' };
     price = { amount: units / factor, currency };
   }
-  return { ok: true, value: { kind, from, to, date, time, link, price } };
+  return { ok: true, value: { kind, from, to, date, time, arriveTime, link, price } };
 }
 
 // ── Expenses ──────────────────────────────────────────

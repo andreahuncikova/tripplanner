@@ -416,9 +416,9 @@ describe('checkTransport', () => {
   const base = { kind: 'flight', from: ' Copenhagen ', to: 'Denpasar', date: '2027-03-10' };
 
   it('accepts a ride on a day of the trip, with or without time, link and price', () => {
-    expect(checkTransport(base, trip, 'EUR')).toEqual({ ok: true, value: { kind: 'flight', from: 'Copenhagen', to: 'Denpasar', date: '2027-03-10', time: null, link: null, price: null } });
-    const full = checkTransport({ ...base, time: '10:25', link: 'www.norwegian.com/booking/ABC', price: { amount: 1240.555, currency: '' } }, trip, 'DKK');
-    expect(full).toMatchObject({ ok: true, value: { time: '10:25', link: 'https://www.norwegian.com/booking/ABC', price: { amount: 1240.56, currency: 'DKK' } } });
+    expect(checkTransport(base, trip, 'EUR')).toEqual({ ok: true, value: { kind: 'flight', from: 'Copenhagen', to: 'Denpasar', date: '2027-03-10', time: null, arriveTime: null, link: null, price: null } });
+    const full = checkTransport({ ...base, time: '10:25', arriveTime: '07:05', link: 'www.norwegian.com/booking/ABC', price: { amount: 1240.555, currency: '' } }, trip, 'DKK');
+    expect(full).toMatchObject({ ok: true, value: { time: '10:25', arriveTime: '07:05', link: 'https://www.norwegian.com/booking/ABC', price: { amount: 1240.56, currency: 'DKK' } } });
   });
 
   it('refuses a day outside the trip, a wrong kind, an empty place and a wrong time', () => {
@@ -427,6 +427,9 @@ describe('checkTransport', () => {
     expect(checkTransport({ ...base, kind: 'rocket' }, trip, 'EUR').ok).toBe(false);
     expect(checkTransport({ ...base, to: ' ' }, trip, 'EUR').ok).toBe(false);
     expect(checkTransport({ ...base, time: '24:00' }, trip, 'EUR').ok).toBe(false);
+    expect(checkTransport({ ...base, time: '10:25', arriveTime: '7:5' }, trip, 'EUR').ok).toBe(false);
+    // An arrival is only shown after the departure
+    expect(checkTransport({ ...base, arriveTime: '18:40' }, trip, 'EUR')).toEqual({ ok: false, error: 'Please choose the departure time too' });
   });
 
   it('only takes web addresses as the link, so a link cannot run code', () => {

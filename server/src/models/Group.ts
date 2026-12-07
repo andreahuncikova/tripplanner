@@ -37,6 +37,7 @@ const TransportSchema = new Schema({
   from: String, to: String,
   date: String,                       // "YYYY-MM-DD"
   time: { type: String, default: null },
+  arriveTime: { type: String, default: null },   // earlier than time: it arrives the next day
   link: { type: String, default: null },
   price: { type: { amount: Number, currency: String }, default: null, _id: false },
   expenseId: { type: Schema.Types.ObjectId, default: null },  // made with "Add to budget"
