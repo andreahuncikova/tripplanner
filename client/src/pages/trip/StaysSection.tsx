@@ -197,7 +197,7 @@ function StayItem({ stay: s, areas, me, canRemove, stays, onNights, onDetails }:
         <div className="pointer-events-none relative z-10 flex flex-col gap-2.5 p-4 text-white [&_a,&_button,&_select]:pointer-events-auto">
           <div className="flex min-w-0 flex-col">
             {/* Without a title the name already is the platform, so it is not written twice */}
-            {s.title && <span className="text-2xs font-bold tracking-wider text-white/70 uppercase">{platformName(s)}</span>}
+            {s.title && <span className="text-2xs font-bold tracking-wider text-white/80 uppercase">{platformName(s)}</span>}
             <a href={s.url} target="_blank" rel="noopener noreferrer" className="truncate font-bold text-white hover:text-white hover:underline">{name}</a>
             {details && <span className="truncate text-sm text-white/80">{details}</span>}
           </div>
@@ -365,7 +365,7 @@ function NightsBar({ tripDays, stays }: { tripDays: TripDays; stays: Stay[] }) {
                 n.stayIds.length > 1 ? 'border-[#ff8f80]' : n.stayIds.length ? 'border-ciel' : 'border-white/20',
               )}
             >
-              <span className="text-2xs font-bold tracking-wider text-white/70 uppercase">{nightDay.format(date)}</span>
+              <span className="text-2xs font-bold tracking-wider text-white/80 uppercase">{nightDay.format(date)}</span>
               <span className="text-base leading-5 font-semibold">{String(date.getDate()).padStart(2, '0')}</span>
               <span className={cn('truncate text-xs', n.stayIds.length ? 'font-semibold text-white' : 'text-chemin')}>
                 {n.stayIds.length ? n.stayIds.map(stayName).join(' + ') : 'No stay'}
