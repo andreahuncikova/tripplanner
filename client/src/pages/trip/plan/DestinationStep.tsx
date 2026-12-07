@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import type { Destination, Member } from '@shared/types'
 import { cn } from '../../../lib/cn'
-import { leadingDestination, names, votesText } from '../../../lib/plan'
+import { fileSrc } from '../../../lib/files'
+import { byVotes, leadingDestination, names, votesText } from '../../../lib/plan'
 import { Avatar, Button } from '../../../components/ui'
 import { CloseIcon, PlusIcon } from '../../../components/layout/icons'
 import { usePlaceSuggestions } from '../../../components/PlaceSuggestions'
@@ -51,7 +52,8 @@ export default function DestinationStep({ plan, state, me, isOrganiser, organise
       {/* On a computer the list takes the free height and scrolls when there are many places; the vote count stays at the bottom */}
       <div role="group" aria-label="Destinations" className="flex flex-1 flex-col gap-2.5 lg:min-h-0">
         <div className="relative flex flex-col gap-2 lg:min-h-0 lg:overflow-y-auto lg:[&>*]:shrink-0">
-        {state.destinations.map(d => (
+        {/* The most votes on top; the first one is the place the organiser confirms */}
+        {byVotes(state.destinations, state.adminUserId).map(d => (
           <DestinationRow
             key={d._id}
             destination={d}
@@ -147,16 +149,25 @@ function DestinationRow({ destination: d, by, mine, canRemove, onVote, onRemove 
   )
 }
 
-// The group's avatars: full for those who voted, dashed for those who have not yet
+// The group's avatars: the photo (or the coloured letter) for those who voted, a dashed circle for those who have not yet
 function VoterDots({ members, voted }: { members: Member[]; voted: Member[] }) {
+  const ring = 'size-6.5 border-2 lg:size-7.5'
   return (
     <span aria-hidden="true" className="flex">
-      {members.slice(0, 6).map((m, i) => (
+      {members.slice(0, 6).map((m, i) => voted.includes(m) && m.photo ? (
+        <img
+          key={m.userId}
+          src={fileSrc(m.photo)}
+          alt=""
+          loading="lazy"
+          className={cn(ring, 'shrink-0 rounded-full border-canvas bg-line object-cover lg:border-white', i > 0 && '-ml-1.75 lg:-ml-2')}
+        />
+      ) : (
         <span
           key={m.userId}
           style={voted.includes(m) ? { backgroundColor: m.color } : undefined}
           className={cn(
-            'flex size-6.5 items-center justify-center rounded-full border-2 text-[10px] font-bold lg:size-7.5 lg:text-[11px]',
+            ring, 'flex shrink-0 items-center justify-center rounded-full text-[10px] font-bold lg:text-[11px]',
             voted.includes(m) ? 'border-canvas text-white lg:border-white' : 'border-dashed border-line-strong bg-white text-muted',
             i > 0 && '-ml-1.75 lg:-ml-2',
           )}

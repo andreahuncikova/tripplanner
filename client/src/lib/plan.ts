@@ -46,17 +46,18 @@ export function monthGrid(month: string): (string | null)[] {
   return [...Array<null>(blanks).fill(null), ...Array.from({ length: count }, (_, i) => `${month}-${pad(i + 1)}`)]
 }
 
-// The destination the organiser is asked to confirm: the most votes. A tie goes to the one the organiser
-// voted for, then to the one suggested first. None while nobody has voted.
+// The places with the most votes first. A tie goes to the one the organiser voted for, then to the one
+// suggested first, so the top of the list is always the place the organiser is asked to confirm.
+export function byVotes(destinations: Destination[], adminUserId: string): Destination[] {
+  const admin = (d: Destination) => (d.voterIds.includes(adminUserId) ? 1 : 0)
+  // sort() keeps the order of equal places, which is the order they were suggested in
+  return [...destinations].sort((a, b) => b.voterIds.length - a.voterIds.length || admin(b) - admin(a))
+}
+
+// The destination the organiser is asked to confirm: the top of byVotes. None while nobody has voted.
 export function leadingDestination(destinations: Destination[], adminUserId: string): Destination | null {
-  let best: Destination | null = null
-  for (const d of destinations) {
-    if (!d.voterIds.length) continue
-    const more = !best || d.voterIds.length > best.voterIds.length
-    const tieForAdmin = best && d.voterIds.length === best.voterIds.length && d.voterIds.includes(adminUserId) && !best.voterIds.includes(adminUserId)
-    if (more || tieForAdmin) best = d
-  }
-  return best
+  const best = byVotes(destinations, adminUserId)[0]
+  return best?.voterIds.length ? best : null
 }
 
 // A free window is too short when the organiser has chosen a longer trip

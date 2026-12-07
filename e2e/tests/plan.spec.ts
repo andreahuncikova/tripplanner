@@ -40,6 +40,29 @@ const datesHeading = (page: Page) => page.getByRole('heading', { name: "Mark the
 const sectionLink = (page: Page, name: string) => page.getByRole('link', { name: new RegExp(`^${name}`) }).first()
 const currentStep = (page: Page) => page.getByRole('list', { name: 'Planning steps' }).locator('[aria-current="step"]')
 
+test('the places are listed by votes, and a tie goes to the place the organiser voted for', async ({ browser }) => {
+  const month = monthFromNow(2)
+  const { mia, theo } = await planWithTwo(browser, { name: 'Summer', dates: { mode: 'find', fromMonth: month, toMonth: month } })
+  for (const place of ['Paris', 'Barcelona', 'Lisbon']) {
+    await mia.getByLabel('Suggest a place').fill(place)
+    await mia.getByRole('button', { name: 'Add', exact: true }).click()
+    await expect(mia.getByRole('button', { name: new RegExp(`^${place}`) })).toBeVisible()
+  }
+  const places = (page: Page) => page.getByRole('group', { name: 'Destinations' }).locator('button[aria-pressed]')
+  // Without votes they stay in the order they were suggested
+  await expect(places(theo)).toHaveText([/Paris/, /Barcelona/, /Lisbon/])
+
+  // Theo's vote moves Lisbon to the top for both
+  await theo.getByRole('button', { name: /^Lisbon/ }).click()
+  await expect(places(mia)).toHaveText([/Lisbon/, /Paris/, /Barcelona/])
+  await expect(places(theo)).toHaveText([/Lisbon/, /Paris/, /Barcelona/])
+
+  // 1 vote each: the organiser's place comes first, the one the Confirm button names
+  await mia.getByRole('button', { name: /^Barcelona/ }).click()
+  await expect(places(theo)).toHaveText([/Barcelona/, /Lisbon/, /Paris/])
+  await expect(mia.getByRole('button', { name: 'Confirm Barcelona as destination' })).toBeVisible()
+})
+
 test('the group suggests places and votes, and the organiser confirms the winner', async ({ browser }) => {
   const month = monthFromNow(2)
   const { mia, theo, code } = await planWithTwo(browser, { name: 'Summer', dates: { mode: 'find', fromMonth: month, toMonth: month } })
