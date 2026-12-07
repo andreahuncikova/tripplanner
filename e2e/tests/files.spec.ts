@@ -15,12 +15,10 @@ async function signUp(page: Page, name: string) {
   await expect(page).toHaveURL(/\/dashboard$/)
 }
 
-const token = (page: Page) => page.evaluate(() => localStorage.getItem('tp_token'))
-
 async function upload(page: Page, query: string, body: Buffer, name = 'photo.jpg') {
   return page.request.post(`/api/files${query}`, {
     data: body,
-    headers: { Authorization: `Bearer ${await token(page)}`, 'Content-Type': 'application/octet-stream', 'X-File-Name': encodeURIComponent(name) },
+    headers: { 'Content-Type': 'application/octet-stream', 'X-File-Name': encodeURIComponent(name) },
   })
 }
 
@@ -38,8 +36,10 @@ test('a profile photo is saved and can be opened from its address', async ({ bro
   expect(file).toMatchObject({ type: 'image/jpeg', size: jpeg.length, name: 'me.jpg' })
   expect(file.url).toMatch(/^\/api\/files\/[a-f0-9]{48}$/)
 
-  // No log-in needed to read it, like any <img>; the browser must not guess another type
-  const read = await (await browser.newContext()).request.get(`http://localhost:5180${file.url}`)
+  // Only someone logged in can read it: another browser without a log-in gets nothing
+  expect((await (await browser.newContext()).request.get(`http://localhost:5180${file.url}`)).status()).toBe(401)
+  // In the app the browser sends the log-in cookie with it, like with any <img>; the browser must not guess another type
+  const read = await mia.request.get(file.url)
   expect(read.status()).toBe(200)
   expect(read.headers()['content-type']).toBe('image/jpeg')
   expect(read.headers()['x-content-type-options']).toBe('nosniff')
@@ -61,7 +61,8 @@ test('chat files belong to a trip: only members upload, only the author deletes,
   const theo = await (await browser.newContext()).newPage()
   await signUp(mia, 'Mia')
   await signUp(theo, 'Theo')
-  const auth = async (p: Page) => ({ Authorization: `Bearer ${await token(p)}` })
+  // page.request sends the browser's log-in cookie by itself
+  const auth = async (_p: Page) => ({})
   const { inviteCode: code } = await (await mia.request.post('/api/groups', { data: { name: 'Lisbon' }, headers: await auth(mia) })).json()
 
   // Theo is not in the trip yet

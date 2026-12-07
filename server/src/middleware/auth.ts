@@ -1,7 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
-import jwt from 'jsonwebtoken';
-import { JWT_SECRET } from '../config';
-import User from '../models/User';
+import { CLIENT_URLS } from '../config';
+import { readCookie, sessionRoom, sessionUser, verifyToken } from '../session';
 import type { AppSocket, JwtUser } from '../types';
 
 // A request that went through authMiddleware, so req.user is always set
@@ -9,61 +8,64 @@ export interface AuthRequest extends Request {
   user: JwtUser;
 }
 
-// Reads the token from an "Authorization: Bearer <token>" header.
-// The token is only accepted from this header — not from cookies — because the client on Vercel
-// cannot send a cookie from the Render domain, and a header is never sent by the browser on its own (no CSRF).
+// Reads a ticket from an "Authorization: Bearer <ticket>" header (uploads, see session.ts)
 export function readBearer(header: string | undefined): string | null {
   const [type, token] = (header || '').split(' ');
   return type === 'Bearer' && token ? token : null;
 }
 
-// Checks the signature and the expiry date of a token.
-// The algorithm is fixed to HS256, so a token that claims another algorithm (for example "none") is rejected.
-export function verifyToken(token: string): JwtUser {
-  return jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] }) as JwtUser;
+// A request that changes something must come from the app itself. SameSite=Lax already keeps the cookie off
+// requests from other sites; this also refuses one whose Origin is another site (defence in depth against CSRF).
+// Requests without an Origin (not from a browser page) carry no cookie of a visitor anyway.
+export function fromOwnSite(req: Request): boolean {
+  if (req.method === 'GET' || req.method === 'HEAD') return true;
+  const origin = req.get('Origin');
+  return !origin || CLIENT_URLS.includes(origin.replace(/\/$/, '')) || origin === `${req.protocol}://${req.get('host')}`;
 }
 
-// A correctly signed token is still refused when its version is older than the user's tokenVersion
-// (the password was changed after the token was made) or when the user no longer exists.
-// Tokens from before tokenVersion existed have no tv and count as version 0.
-export async function isCurrentToken(payload: JwtUser): Promise<boolean> {
-  const user = await User.findById(payload._id).select('tokenVersion').lean();
-  return !!user && (user.tokenVersion ?? 0) === (payload.tv ?? 0);
-}
+async function check(req: Request, res: Response, next: NextFunction, allowTicket: boolean) {
+  if (!fromOwnSite(req)) return res.status(403).json({ error: 'This request is not allowed from another site' });
+  const cookie = readCookie(req.headers.cookie);
+  const ticket = allowTicket ? readBearer(req.headers.authorization) : null;
+  if (!cookie && !ticket) return res.status(401).json({ error: 'Not logged in' });
 
-// Checks JWT for HTTP routes
-export async function authMiddleware(req: Request, res: Response, next: NextFunction) {
-  const token = readBearer(req.headers.authorization);
-  if (!token) return res.status(401).json({ error: 'Not logged in' });
-
-  let user: JwtUser;
+  let payload;
   try {
-    user = verifyToken(token);
+    payload = cookie ? verifyToken(cookie, 'session') : verifyToken(ticket!, 'ticket');
   } catch {
-    return res.status(401).json({ error: 'Invalid token' });
+    return res.status(401).json({ error: 'Your session has ended — please log in again' });
   }
 
+  let user: JwtUser | null;
   try {
-    if (!(await isCurrentToken(user))) return res.status(401).json({ error: 'Your session has ended — please log in again' });
+    user = await sessionUser(payload);
   } catch (e) {
-    // A database problem is not the user's fault, so it must not look like a bad token
+    // A database problem is not the user's fault, so it must not look like a bad log-in
     console.error('[auth]', (e as Error).message);
     return res.status(503).json({ error: 'The database is not available right now — please try again in a moment' });
   }
-
+  // Logged out, the password was changed on another device, or the account was deleted
+  if (!user) return res.status(401).json({ error: 'Your session has ended — please log in again' });
   (req as AuthRequest).user = user;
   next();
 }
 
-// Checks JWT for sockets — the client sends it in io({ auth: { token } })
+// The log-in cookie, for every REST route
+export const authMiddleware = (req: Request, res: Response, next: NextFunction) => check(req, res, next, false);
+// The cookie or a ticket, for uploads, which go straight to this server
+export const authOrTicket = (req: Request, res: Response, next: NextFunction) => check(req, res, next, true);
+
+// Sockets: the client sends a ticket in io({ auth: cb => cb({ ticket }) }), asking for a new one on every reconnect
 export async function socketAuth(socket: AppSocket, next: (err?: Error) => void) {
-  const token = socket.handshake.auth?.token;
-  if (typeof token !== 'string' || !token) return next(new Error('auth'));
+  const ticket = socket.handshake.auth?.ticket;
+  if (typeof ticket !== 'string' || !ticket) return next(new Error('auth'));
   try {
-    const user = verifyToken(token);
-    if (!(await isCurrentToken(user))) return next(new Error('auth'));
+    const user = await sessionUser(verifyToken(ticket, 'ticket'));
+    if (!user) return next(new Error('auth'));
     // socket.data is the place Socket.IO gives us for our own data on each connection
     socket.data.user = user;
+    // Logging out closes the sockets of the session (session.ts)
+    socket.join(sessionRoom(user.sid));
     next();
   } catch {
     next(new Error('auth'));

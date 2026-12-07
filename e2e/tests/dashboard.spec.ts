@@ -23,10 +23,8 @@ test('the empty dashboard shows one "Join with code"', async ({ page }) => {
 
 test('the dashboard with a trip shows one "Join with code" and the trip card', async ({ page }) => {
   await signUp(page)
-  // Create a trip through the API with the token the app saved after sign-up
-  const token = await page.evaluate(() => localStorage.getItem('tp_token'))
+  // Create a trip through the API, logged in with the browser's cookie from the sign-up
   const created = await page.request.post('/api/groups', {
-    headers: { Authorization: `Bearer ${token}` },
     data: { name: 'Lisbon weekend' },
   })
   expect(created.ok()).toBe(true)

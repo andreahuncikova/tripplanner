@@ -14,8 +14,8 @@ async function signUp(page: Page, name: string) {
 
 // The API with the token the app saved after sign-up
 async function call(page: Page, method: 'POST', path: string, data?: object) {
-  const token = await page.evaluate(() => localStorage.getItem('tp_token'))
-  return page.request.fetch(path, { method, data, headers: { Authorization: `Bearer ${token}` } })
+  // page.request sends the browser's log-in cookie by itself
+  return page.request.fetch(path, { method, data })
 }
 
 // The organiser Mia with a trip, and Theo, who joined it, each in their own browser
@@ -123,8 +123,9 @@ test('older messages load when the chat is scrolled to the top', async ({ browse
   // 70 messages from Mia, sent with a plain socket so the test is quick; with the two system messages that is 72
   await mia.goto('/dashboard')
   const { io } = await import('socket.io-client')
-  const token = await mia.evaluate(() => localStorage.getItem('tp_token'))
-  const socket = io('http://localhost:3100', { auth: { token }, transports: ['websocket'] })
+  // The socket goes straight to the server with a ticket, like the app's
+  const { ticket } = await (await mia.request.get('/api/auth/ticket')).json()
+  const socket = io('http://localhost:3100', { auth: { ticket }, transports: ['websocket'] })
   await new Promise(resolve => { socket.once('joined', resolve); socket.emit('join', { code }) })
   let got = 0
   const all = new Promise<void>(resolve => socket.on('msg', () => { if (++got === 70) resolve() }))
@@ -231,14 +232,12 @@ test('after a new name and photo, the other member sees them on old messages wit
   await expect(messages(theo).getByText(/^Mia · /)).toBeVisible()
 
   // Mia changes her name and her photo in the profile (through the same API the Profile page uses)
-  const token = await mia.evaluate(() => localStorage.getItem('tp_token'))
-  const auth = { Authorization: `Bearer ${token}` }
   const upload = await mia.request.fetch('/api/files?kind=avatar', {
-    method: 'POST', data: PNG, headers: { ...auth, 'Content-Type': 'application/octet-stream', 'X-File-Name': 'me.png' },
+    method: 'POST', data: PNG, headers: { 'Content-Type': 'application/octet-stream', 'X-File-Name': 'me.png' },
   })
   expect(upload.ok()).toBe(true)
   const { url } = await upload.json()
-  expect((await mia.request.fetch('/api/auth/profile', { method: 'PATCH', data: { username: 'Mia Rose', photo: url }, headers: auth })).ok()).toBe(true)
+  expect((await mia.request.fetch('/api/auth/profile', { method: 'PATCH', data: { username: 'Mia Rose', photo: url } })).ok()).toBe(true)
 
   // Theo did not reload: the message she wrote before shows her new name and her photo
   await expect(messages(theo).getByText(/^Mia Rose · /)).toBeVisible()

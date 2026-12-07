@@ -1,5 +1,5 @@
 import type { UploadedFile } from '@shared/types'
-import { API_URL, ApiError, api, getToken } from './api'
+import { ApiError, SERVER_URL, api, getTicket } from './api'
 
 // What the chat accepts, the same as UPLOAD_RULES.chat on the server, so a wrong file is refused before it uploads
 export const CHAT_FILE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'application/pdf']
@@ -28,25 +28,28 @@ export type UploadTarget = { kind: 'avatar' } | { kind: 'chat' | 'stay'; trip: s
 const MAX_SIDE = { avatar: 512, chat: 1600, stay: 1600 } as const
 const JPEG_QUALITY = 0.85
 
-// Our files are on the server (Render), not on Vercel, so the address needs the server in front
-export const fileSrc = (url: string) => (url.startsWith('/') ? API_URL + url : url)
+// Our files are read through the app's own address ("/api/files/…", forwarded to the server), so the browser sends
+// the log-in cookie with them: only someone logged in, and for a trip's files only its members, can see them
+export const fileSrc = (url: string) => url
 
 export async function uploadFile(file: File, target: UploadTarget): Promise<UploadedFile> {
   const body = await shrinkPhoto(file, MAX_SIDE[target.kind])
   const query = target.kind === 'avatar' ? '?kind=avatar' : `?kind=${target.kind}&trip=${encodeURIComponent(target.trip)}`
-  const token = getToken()
   let res: Response
   try {
-    res = await fetch(`${API_URL}/api/files${query}`, {
+    // Straight to the server, with a ticket instead of the cookie (see SERVER_URL in api.ts)
+    const ticket = await getTicket()
+    res = await fetch(`${SERVER_URL}/api/files${query}`, {
       method: 'POST',
       body,
       headers: {
         'Content-Type': body.type || 'application/octet-stream',
         'X-File-Name': encodeURIComponent(file.name),
-        ...(token && { Authorization: `Bearer ${token}` }),
+        Authorization: `Bearer ${ticket}`,
       },
     })
-  } catch {
+  } catch (err) {
+    if (err instanceof ApiError) throw err
     throw new ApiError('You are offline — please try again', 0)
   }
   const data = await res.json().catch(() => ({}))

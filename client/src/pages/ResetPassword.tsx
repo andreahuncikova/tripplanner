@@ -29,7 +29,7 @@ export default function ResetPassword() {
     if (password !== repeat) return setError('The two passwords are not the same')
     setBusy(true)
     try {
-      updateSession(await api<{ token: string; user: User }>('/api/auth/reset', {
+      updateSession(await api<{ user: User }>('/api/auth/reset', {
         method: 'POST',
         body: JSON.stringify({ token: params.get('token') ?? '', password }),
       }))

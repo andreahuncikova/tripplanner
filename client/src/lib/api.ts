@@ -1,14 +1,14 @@
-// Address of the server. Empty in development (Vite proxies /api to localhost:3000);
-// on Vercel it is set to the Render URL with VITE_API_URL.
-export const API_URL = import.meta.env.VITE_API_URL ?? ''
+// The REST API is always called on the app's own address: Vercel forwards /api to the server on Render
+// (client/vercel.json), and in development Vite does (vite.config.ts). So the browser keeps the log-in cookie
+// as a cookie of the app's own domain and sends it with every request, also with <img src="/api/files/…">.
+// The cookie is httpOnly: JavaScript, including any injected script, cannot read it.
+//
+// The socket and uploads go straight to the server, because Vercel does not forward WebSockets and limits the size
+// of a request. SERVER_URL is the Render address (VITE_API_URL), or empty in development: then the page's own address.
+export const SERVER_URL = import.meta.env.VITE_API_URL ?? ''
 
-const TOKEN_KEY = 'tp_token'
-
-// The log-in token is kept in localStorage and sent in the Authorization header,
-// because a cookie from the Render domain is not sent from the Vercel domain.
-export const getToken = () => localStorage.getItem(TOKEN_KEY)
-export const setToken = (token: string | null) =>
-  token ? localStorage.setItem(TOKEN_KEY, token) : localStorage.removeItem(TOKEN_KEY)
+// The app used to keep the log-in token in localStorage; an old one is removed
+localStorage.removeItem('tp_token')
 
 // An error answer from the server, with its HTTP status, so callers can tell
 // "your token is not valid" (401) apart from "the server has a problem right now" (503, 500).
@@ -21,17 +21,16 @@ export class ApiError extends Error {
 }
 
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const token = getToken()
-  const res = await fetch(API_URL + path, {
+  const res = await fetch(path, {
     ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token && { Authorization: `Bearer ${token}` }),
-      ...options.headers,
-    },
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', ...options.headers },
   })
   // The server answers errors as { error: "message" }; pass that message on to the screen.
   const data = await res.json().catch(() => ({}))
   if (!res.ok) throw new ApiError(data.error ?? `${res.status} ${res.statusText}`, res.status)
   return data
 }
+
+// A ticket for the socket or an upload: it works for 2 minutes, only for that (the server's session.ts)
+export const getTicket = () => api<{ ticket: string }>('/api/auth/ticket').then(r => r.ticket)

@@ -35,9 +35,10 @@ app.locals.live = { io, sessions };
 
 // ── REST API ──────────────────────────────────────────
 // The server only serves the API; the frontend is served by Vercel.
-// Render puts one proxy in front of the server, so the real visitor IP (used by the login rate limit)
-// comes from the X-Forwarded-For header that this proxy sets.
-app.set('trust proxy', 1);
+// The REST requests come through two proxies: Vercel, which forwards /api from the app's domain (client/vercel.json),
+// and Render's own. Each adds the address it got the request from to X-Forwarded-For, so the real visitor IP
+// (used by the rate limits) is the second address from the end. TRUST_PROXY can change the number of proxies.
+app.set('trust proxy', Number(process.env.TRUST_PROXY ?? 2));
 app.use(cors({ origin: CLIENT_URLS }));
 app.use(express.json());
 
