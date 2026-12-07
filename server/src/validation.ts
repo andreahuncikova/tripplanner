@@ -181,17 +181,26 @@ export function checkNewTrip(body: unknown, today = new Date().toISOString().sli
     if (!checked.ok) return checked;
     knownDates = checked.value;
   } else if (dates.mode === 'find') {
-    const from = text(dates.fromMonth), to = text(dates.toMonth);
-    if (!isMonth(from) || !isMonth(to)) return { ok: false, error: 'Please choose the months the trip could happen in' };
-    if (from < today.slice(0, 7)) return { ok: false, error: 'The months cannot be in the past' };
-    if (to < from) return { ok: false, error: 'The last month cannot be before the first month' };
-    const months = (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5)) - Number(from.slice(5)) + 1;
-    if (months > MAX_WINDOW_MONTHS) return { ok: false, error: `Please choose at most ${MAX_WINDOW_MONTHS} months` };
-    window = { start: `${from}-01`, end: lastDayOf(to) };
+    const checked = checkWindowMonths(dates, today);
+    if (!checked.ok) return checked;
+    window = checked.value;
   }
   // No dates at all (older clients): the group sets the months later, as in the old app
 
   return { ok: true, value: { name, destination: destination || null, knownDates, window, currency } };
+}
+
+// The months the trip could happen in ("YYYY-MM"), on the New trip screen and when the organiser changes them
+// during the Availability step. Gives the first and the last day of the window.
+export function checkWindowMonths(body: unknown, today = new Date().toISOString().slice(0, 10)): Result<{ start: string; end: string }> {
+  const b = (body ?? {}) as Record<string, unknown>;
+  const from = text(b.fromMonth), to = text(b.toMonth);
+  if (!isMonth(from) || !isMonth(to)) return { ok: false, error: 'Please choose the months the trip could happen in' };
+  if (from < today.slice(0, 7)) return { ok: false, error: 'The months cannot be in the past' };
+  if (to < from) return { ok: false, error: 'The last month cannot be before the first month' };
+  const months = (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5)) - Number(from.slice(5)) + 1;
+  if (months > MAX_WINDOW_MONTHS) return { ok: false, error: `Please choose at most ${MAX_WINDOW_MONTHS} months` };
+  return { ok: true, value: { start: `${from}-01`, end: lastDayOf(to) } };
 }
 
 // ── Trip settings ─────────────────────────────────────

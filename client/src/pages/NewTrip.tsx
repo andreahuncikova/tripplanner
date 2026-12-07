@@ -7,26 +7,12 @@ import { Button, Input } from '../components/ui'
 import { CurrencySelect } from '../components/CurrencySelect'
 import { usePlaceSuggestions } from '../components/PlaceSuggestions'
 import { BackIcon } from '../components/layout/icons'
+import { MAX_WINDOW_MONTHS, monthsBetween, nextMonths } from '../lib/months'
 
 type DatesMode = NewTripInput['dates']['mode']
 
-// Same limit as the server (server/src/validation.ts)
-const MAX_WINDOW_MONTHS = 12
-
 const pad = (n: number) => String(n).padStart(2, '0')
 const todayKey = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` }
-
-// This month and the next 23, as options like { value: "2027-03", label: "March 2027" }
-function nextMonths(count: number) {
-  const now = new Date()
-  const label = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' })
-  return Array.from({ length: count }, (_, i) => {
-    const d = new Date(now.getFullYear(), now.getMonth() + i, 1)
-    return { value: `${d.getFullYear()}-${pad(d.getMonth() + 1)}`, label: label.format(d) }
-  })
-}
-const monthsBetween = (from: string, to: string) =>
-  (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5)) - Number(from.slice(5)) + 1
 
 // "New trip" from the mockups. Known dates skip availability and the date vote, an empty destination
 // starts with the destination poll, and the group's currency is used in the budget.

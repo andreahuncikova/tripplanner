@@ -194,6 +194,32 @@ test('everyone marks busy days, the organiser finds free windows and confirms th
   expect(await summary(mia, code)).toMatchObject({ phase: 'date_vote', finalDate: null })
 })
 
+test('the organiser can change the months while the group marks days, but not after the free windows are found', async ({ browser }) => {
+  const month = monthFromNow(2), next = monthFromNow(3)
+  const { mia, theo } = await planWithTwo(browser, { name: 'Lisbon weekend', destination: 'Lisbon', dates: { mode: 'find', fromMonth: month, toMonth: month } })
+  await expect(datesHeading(theo)).toBeVisible()
+  await theo.getByRole('button', { name: "I'm done" }).click()
+  await expect(mia.getByText('1 of 2 done')).toBeVisible()
+  // Only the organiser has the button
+  await expect(theo.getByRole('button', { name: 'Change months' })).toHaveCount(0)
+
+  await mia.getByRole('button', { name: 'Change months' }).click()
+  const dialog = mia.getByRole('dialog', { name: 'Change the months' })
+  await dialog.getByLabel('To', { exact: true }).selectOption(next)
+  await dialog.getByRole('button', { name: 'Save months' }).click()
+  await expect(dialog).toBeHidden()
+  // Theo can go to the new month at once, and checks the new days: he is no longer done
+  await theo.getByRole('button', { name: 'Next month' }).click()
+  await expect(theo.locator(`[data-day="${next}-10"]`)).toBeVisible()
+  await expect(mia.getByText('0 of 2 done')).toBeVisible()
+
+  // Once the free windows are found, the months stay
+  await mia.getByRole('button', { name: 'Find free dates' }).click()
+  await mia.getByRole('dialog', { name: 'Find free dates now?' }).getByRole('button', { name: 'Find free dates' }).click()
+  await expect(mia.getByRole('heading', { name: /Vote for your dates/ })).toBeVisible()
+  await expect(mia.getByRole('button', { name: 'Change months' })).toHaveCount(0)
+})
+
 test('a day in the past cannot be marked', async ({ browser }) => {
   const month = monthFromNow(0)
   const { mia } = await planWithTwo(browser, { name: 'This month', destination: 'Prague', dates: { mode: 'find', fromMonth: month, toMonth: month } })

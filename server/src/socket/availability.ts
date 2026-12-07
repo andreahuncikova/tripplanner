@@ -2,7 +2,7 @@ import Group from '../models/Group';
 import { broadcastState, getOnline, serialize, sameId, hasId, objectId } from './helpers';
 import { addSystemMessage } from '../messages';
 import { snapMonthEnd, computeDateRanges } from '../utils';
-import { cleanUnavailableDays } from '../validation';
+import { checkWindowMonths, cleanUnavailableDays } from '../validation';
 import type { AppSocket, Ctx } from '../types';
 
 // The steps where members mark the days they cannot travel: marking, and voting on the free windows
@@ -74,22 +74,43 @@ export default function register(socket: AppSocket, { io, sessions, userId, user
     } catch (e) { console.error('[avail:compute]', (e as Error).message); }
   });
 
-  // Admin sets or updates which months the trip can happen in
-  socket.on('trip:setWindow', async ({ start, end }) => {
+  // The organiser sets the months the trip can happen in: on old trips without months, and later to change them,
+  // but only while the group marks days. Once the free windows are found (date_vote), the months stay.
+  socket.on('trip:setWindow', async (data, ack) => {
+    const reply = typeof ack === 'function' ? ack : () => {};
     try {
       const s = sessions[socket.id];
-      if (!s) return;
+      if (!s) return reply({ error: 'Open the trip first' });
       const g = await Group.findOne({ inviteCode: s.code });
-      if (!g || !sameId(g.adminUserId, userId) || g.datesKnown || !MARKING.includes(g.phase)) return;
-      if (typeof start !== 'string' || typeof end !== 'string' || !start || !end || start >= end) return;
+      if (!g || g.datesKnown) return reply({ error: 'This trip already has its dates' });
+      if (!sameId(g.adminUserId, userId)) return reply({ error: 'Only the organiser can change the months' });
+      const firstTime = !g.tripWindowStart || !g.tripWindowEnd;
+      if (!(g.phase === 'calendar' || (firstTime && g.phase === 'date_vote'))) {
+        return reply({ error: 'The months can only be changed while everyone marks the days they can\'t travel' });
+      }
+      const checked = checkWindowMonths(data);
+      if (!checked.ok) return reply({ error: checked.error });
+      const { start, end } = checked.value;
+      // New days that nobody has looked at yet: everyone who was done checks the calendar again
+      const longer = !firstTime && (start < g.tripWindowStart! || end > snapMonthEnd(g.tripWindowEnd!));
       g.tripWindowStart = start;
-      g.tripWindowEnd   = snapMonthEnd(end);
-      // Remove any unavailability that now falls outside the new window
+      g.tripWindowEnd   = end;
+      // Days marked outside the new months are dropped
       g.availability.forEach(a => {
         a.unavailableDates = a.unavailableDates.filter(d => d >= start && d <= end);
       });
+      if (longer) g.set('readyUserIds', []);
       await g.save();
+      reply({ ok: true });
       await broadcastState(io, sessions, s.code);
-    } catch (e) { console.error('[trip:setWindow]', (e as Error).message); }
+      if (!firstTime) {
+        const month = (d: string) => new Date(d + 'T12:00:00Z').toLocaleString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+        const months = start.slice(0, 7) === end.slice(0, 7) ? month(start) : `${month(start)} – ${month(end)}`;
+        io.to(s.code).emit('msg', await addSystemMessage(g._id, `${username} changed the months to ${months}.${longer ? ' Please check the new days.' : ''}`));
+      }
+    } catch (e) {
+      console.error('[trip:setWindow]', (e as Error).message);
+      reply({ error: 'Server error — please try again' });
+    }
   });
 }

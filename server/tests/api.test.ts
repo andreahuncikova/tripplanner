@@ -264,3 +264,47 @@ describe('expenses', () => {
     expect((await ask<Answer>(miaSocket, 'expense:remove', id)).error).toBeTruthy();
   });
 });
+
+// ── The months of the trip ──────────────────────────
+describe('changing the months', () => {
+  const month = (days: number) => inDays(days).slice(0, 7);
+  type Answer = { ok?: true; error?: string };
+
+  // Mia's trip to Lisbon with the dates still to find; Theo has joined. It starts at marking days (calendar).
+  async function tripToFind() {
+    const mia = await signUp('Mia');
+    const theo = await signUp('Theo');
+    const code = await newTrip(mia.token, { dates: { mode: 'find', fromMonth: month(40), toMonth: month(70) } });
+    await request(app).post(`/api/groups/${code}/join`).set(auth(theo.token));
+    return { mia, theo, code, miaSocket: await openTrip(mia.token, code), theoSocket: await openTrip(theo.token, code) };
+  }
+  const summary = async (token: string, code: string) => (await request(app).get(`/api/groups/${code}/summary`).set(auth(token))).body;
+
+  it('lets the organiser change them while the group marks days; more months ask everyone to check again', async () => {
+    const { mia, code, miaSocket, theoSocket } = await tripToFind();
+    expect((await summary(mia.token, code)).phase).toBe('calendar');
+    theoSocket.emit('avail:ready');
+    await new Promise(resolve => theoSocket.once('state', resolve));
+
+    // Theo gets the new months at once, and is no longer done
+    const update = new Promise<{ readyUserIds: string[]; tripWindowEnd: string }>(resolve => theoSocket.once('state', resolve));
+    expect(await ask<Answer>(miaSocket, 'trip:setWindow', { fromMonth: month(40), toMonth: month(100) })).toEqual({ ok: true });
+    expect(await update).toMatchObject({ readyUserIds: [] });
+    const trip = await summary(mia.token, code);
+    expect(trip.tripWindowStart).toBe(`${month(40)}-01`);
+    expect(trip.tripWindowEnd.slice(0, 7)).toBe(month(100));
+  });
+
+  it('refuses a member who is not the organiser, wrong months, and any change after the free windows are found', async () => {
+    const { miaSocket, theoSocket } = await tripToFind();
+    expect(await ask<Answer>(theoSocket, 'trip:setWindow', { fromMonth: month(40), toMonth: month(70) }))
+      .toEqual({ error: 'Only the organiser can change the months' });
+    expect((await ask<Answer>(miaSocket, 'trip:setWindow', { fromMonth: month(70), toMonth: month(40) })).error).toBeTruthy();
+    expect((await ask<Answer>(miaSocket, 'trip:setWindow', { fromMonth: month(-40), toMonth: month(40) })).error).toBeTruthy();
+
+    miaSocket.emit('avail:compute');
+    await new Promise(resolve => miaSocket.once('state', resolve));
+    expect(await ask<Answer>(miaSocket, 'trip:setWindow', { fromMonth: month(40), toMonth: month(100) }))
+      .toEqual({ error: "The months can only be changed while everyone marks the days they can't travel" });
+  });
+});

@@ -6,7 +6,7 @@ import User from '../models/User';
 import { isKnownCurrency } from '../fx';
 import { coversEnabled, findCover } from '../covers';
 import { authMiddleware, AuthRequest } from '../middleware/auth';
-import { snapMonthEnd, formatTripLabel } from '../utils';
+import { formatTripLabel } from '../utils';
 import { checkNewTrip, checkTripChanges, normalizeInviteCode } from '../validation';
 import { closeRoom, deleteTrip, getOnline, leaveTrip, sameId, serialize } from '../socket/helpers';
 import { addSystemMessage } from '../messages';
@@ -225,24 +225,6 @@ router.post('/:code/leave', authMiddleware, async (req, res) => {
     res.json({ ok: true, deleted: !msg });
   } catch (e) {
     console.error('[groups:leave]', (e as Error).message);
-    res.status(500).json({ error: 'Server error — please try again' });
-  }
-});
-
-// Update the trip month range (the availability step)
-router.patch('/:code/window', authMiddleware, async (req, res) => {
-  try {
-    const { start, end } = req.body;
-    if (!start || !end || start >= end) return res.status(400).json({ error: 'Invalid window' });
-    const g = await findMyTrip(req);
-    if (!g) return res.status(404).json({ error: 'Trip not found' });
-    if (!sameId(g.adminUserId, userOf(req)._id)) return res.status(403).json({ error: 'Only the organiser can change the months' });
-    g.tripWindowStart = start;
-    g.tripWindowEnd   = snapMonthEnd(end); // snap to real last day to avoid timezone issues
-    await g.save();
-    res.json({ ok: true });
-  } catch (e) {
-    console.error('[groups:window]', (e as Error).message);
     res.status(500).json({ error: 'Server error — please try again' });
   }
 });

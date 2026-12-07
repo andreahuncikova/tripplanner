@@ -144,6 +144,7 @@ export interface TransportInput {
   price?: { amount: number; currency: string } | null
 }
 export type TransportResult = { ok: true } | { error: string }
+export type WindowResult = { ok: true } | { error: string }
 
 export interface Expense {
   _id: string
@@ -273,7 +274,8 @@ export interface ClientToServerEvents {
   'dest:edit': (data: { id: string; name: string }) => void
   'dest:remove': (destId: string) => void
 
-  'trip:setWindow': (data: { start: string; end: string }) => void
+  // The organiser changes the months ("YYYY-MM") while the group marks days; answered like the activities
+  'trip:setWindow': (data: { fromMonth: string; toMonth: string }, ack: (result: WindowResult) => void) => void
   'avail:set': (dates: string[]) => void
   'avail:ready': () => void
   'avail:unready': () => void
