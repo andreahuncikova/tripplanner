@@ -10,7 +10,7 @@ import type { TripPlan } from '../../socket/useTripPlan'
 import ExpenseDialog, { type ExpenseDraft } from './budget/ExpenseDialog'
 import { shortDayText } from './stayFormat'
 import EmptyGuide from './EmptyGuide'
-import { byDate, KINDS, kindLabel, nextDay, route, times } from './transportFormat'
+import { byDate, KINDS, kindLabel, nextDay, rideDayName, rideDays, route, times, travelDayText } from './transportFormat'
 
 type TripDays = { start: string; end: string }
 
@@ -27,7 +27,7 @@ const ICONS: Record<TransportKind, ReactNode> = {
 }
 export const TransportIcon = ({ kind }: { kind: TransportKind }) => <>{ICONS[kind]}</>
 
-// The Transport tab: how the group gets there, around and home. Each ride has a day of the trip,
+// The Transport tab: how the group gets there, around and home. Each ride has a day of the trip or a travel day just before or after it,
 // so it also shows in the Itinerary; its price can go into the budget with "Add to budget".
 export function TransportList({ plan, state, tripDays }: { plan: TripPlan; state: TripState; tripDays: TripDays }) {
   const { user } = useAuth()
@@ -70,7 +70,7 @@ export function TransportList({ plan, state, tripDays }: { plan: TripPlan; state
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <strong className="wrap-anywhere">{route(t)}</strong>
                 <span className="text-sm text-muted">
-                  {kindLabel(t.kind)} · {shortDayText(t.date)}{t.time && ` · ${times(t)}`}
+                  {kindLabel(t.kind)} · {shortDayText(t.date)}{travelDayText(t.date, tripDays) && ` · ${travelDayText(t.date, tripDays)}`}{t.time && ` · ${times(t)}`}
                   {t.price && <> · <span className="font-semibold text-roche">{formatMoney(t.price.amount, t.price.currency)}</span></>}
                 </span>
                 <span className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm font-semibold">
@@ -158,14 +158,12 @@ function TransportModal({ editing, plan, tripDays, currency: groupCurrency, onCl
   const { options } = useCurrencies()
   const currencyId = useId()
   const old = editing && editing !== 'new' ? editing : null
-  const days: string[] = []
-  for (let d = new Date(tripDays.start + 'T12:00:00Z'); d.toISOString().slice(0, 10) <= tripDays.end; d.setUTCDate(d.getUTCDate() + 1)) {
-    days.push(d.toISOString().slice(0, 10))
-  }
+  // The trip's days, and travel days just before and after it (a long flight the day before)
+  const days = rideDays(tripDays)
   const [kind, setKind] = useState<TransportKind>(old?.kind ?? 'flight')
   const [from, setFrom] = useState(old?.from ?? '')
   const [to, setTo] = useState(old?.to ?? '')
-  const [date, setDate] = useState(old?.date ?? days[0])
+  const [date, setDate] = useState(old?.date ?? tripDays.start)
   const [time, setTime] = useState(old?.time ?? '')
   const [arriveTime, setArriveTime] = useState(old?.arriveTime ?? '')
   const [link, setLink] = useState(old?.link ?? '')
@@ -220,7 +218,7 @@ function TransportModal({ editing, plan, tripDays, currency: groupCurrency, onCl
         <label className="flex min-w-0 flex-col gap-2">
           <span className="text-sm font-bold">Day</span>
           <select value={date} onChange={e => setDate(e.target.value)} className={field}>
-            {days.map((d, i) => <option key={d} value={d}>Day {i + 1} · {DAY.format(new Date(d + 'T12:00:00Z'))}</option>)}
+            {days.map(d => <option key={d} value={d}>{rideDayName(d, tripDays)} · {DAY.format(new Date(d + 'T12:00:00Z'))}</option>)}
           </select>
         </label>
         {/* An arrival earlier than the departure is read as the next day, e.g. a night flight */}

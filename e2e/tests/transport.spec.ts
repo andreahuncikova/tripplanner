@@ -90,3 +90,31 @@ test('transport added on the Transport tab shows on its day in the itinerary, an
   await expect(transport).toContainText('No transport yet')
   await expect(theo.getByRole('region', { name: 'Transport', exact: true })).toContainText('No transport yet')
 })
+
+test('a flight the day before the trip shows as a travel day in the itinerary, without activities', async ({ browser }) => {
+  const { mia, code } = await tripWithDates(browser)
+  await mia.goto(`/trips/${code}/transport`)
+  const transport = mia.getByRole('region', { name: 'Transport', exact: true })
+  await transport.getByRole('button', { name: 'Add transport' }).click()
+  const dialog = mia.getByRole('dialog', { name: 'Add transport' })
+  await dialog.getByLabel('From').fill('Copenhagen')
+  await dialog.getByLabel('To').fill('Denpasar')
+  // The trip is 12 – 15 March; the day field also offers two travel days before and after it
+  const day = dialog.getByLabel('Day')
+  await expect(day.locator('option').first()).toHaveText('2 days before · Wed 10 Mar')
+  await expect(day.locator('option').last()).toHaveText('2 days after · Wed 17 Mar')
+  await day.selectOption('2027-03-11')
+  await dialog.getByLabel('Departure').fill('21:40')
+  await dialog.getByLabel('Arrival').fill('18:05')
+  await dialog.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(dialog).toBeHidden()
+  await expect(transport).toContainText('Flight · 11 Mar · Day before the trip · 21:40 – 18:05 (next day)')
+
+  // In the itinerary the Thursday before the trip is a travel day with only the flight
+  await mia.goto(`/trips/${code}/itinerary`)
+  await mia.getByRole('group', { name: 'Days of the trip' }).getByRole('button', { name: 'Thursday 11 March, day before the trip' }).click()
+  const card = mia.getByRole('region', { name: 'Thursday 11 March' })
+  await expect(card).toContainText('Day before the trip')
+  await expect(mia.getByRole('list', { name: 'Transport on Thursday 11 March' })).toContainText('Copenhagen → Denpasar')
+  await expect(card.getByRole('button', { name: 'Add to this day' })).toHaveCount(0)
+})

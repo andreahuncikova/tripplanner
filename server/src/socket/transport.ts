@@ -1,7 +1,7 @@
 import Group from '../models/Group';
 import { checkTransport } from '../validation';
 import { isKnownCurrency } from '../fx';
-import { addDay } from '../../../shared/nights';
+import { addDay, TRAVEL_DAYS } from '../../../shared/nights';
 import { broadcastState, sameId } from './helpers';
 import type { AppSocket, Ctx, TransportResult } from '../types';
 
@@ -13,13 +13,13 @@ const MAX_TRANSPORTS = 100;
 export default function register(socket: AppSocket, { io, sessions, userId }: Ctx) {
   const answer = (ack: unknown) => (typeof ack === 'function' ? ack as (r: TransportResult) => void : () => {});
 
-  // The open trip and its first and last day; transport needs the dates, like the Stays tab
+  // The open trip and the days a ride can be on: the trip and the travel days around it; transport needs the dates
   async function openTrip() {
     const s = sessions[socket.id];
     if (!s) return null;
     const g = await Group.findOne({ inviteCode: s.code });
     if (!g?.finalDate || !g.tripDuration) return null;
-    return { s, g, days: { start: g.finalDate, end: addDay(g.finalDate, g.tripDuration - 1) } };
+    return { s, g, days: { start: addDay(g.finalDate, -TRAVEL_DAYS), end: addDay(g.finalDate, g.tripDuration - 1 + TRAVEL_DAYS) } };
   }
   async function check(data: unknown, open: NonNullable<Awaited<ReturnType<typeof openTrip>>>) {
     const input = checkTransport(data, open.days, open.g.currency || 'EUR');

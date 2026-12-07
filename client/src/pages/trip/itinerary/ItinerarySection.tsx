@@ -2,7 +2,7 @@ import { useId, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import type { Activity, Member, Stay, Transport } from '@shared/types'
 import { TransportIcon, TransportOnDay } from '../TransportSection'
-import { byDate, route } from '../transportFormat'
+import { byDate, route, travelDayText } from '../transportFormat'
 import { nightsCover, type DayRange } from '@shared/nights'
 import { useAuth } from '../../../auth/useAuth'
 import { Avatar, Button, Input, Modal } from '../../../components/ui'
@@ -32,7 +32,10 @@ export default function ItinerarySection({ plan, stays }: { plan: TripPlan; stay
   const days = trip ? Array.from({ length: state.tripDuration! }, (_, i) => addDays(trip.start, i)) : []
   const cover = trip ? nightsCover(trip, stays.stays) : null
   const today = new Date().toISOString().slice(0, 10)
-  const day = picked && days.includes(picked) ? picked : days.includes(today) ? today : days[0] ?? null
+  // Days just before or after the trip with a ride on them (a flight the day before): shown as travel days
+  const travelDays = trip ? [...new Set((state.transports ?? []).map(t => t.date).filter(d => d < trip.start || d > trip.end))].sort() : []
+  const travel = picked !== null && travelDays.includes(picked)
+  const day = picked && (days.includes(picked) || travel) ? picked : days.includes(today) ? today : days[0] ?? null
   const ideas = state.activities.filter(a => !a.calDate || !days.includes(a.calDate))
   const canChange = (a: Activity) => !!user && (a.userId === user._id || state.adminUserId === user._id)
   const author = (a: Activity) => state.members.find(m => m.userId === a.userId)
@@ -70,7 +73,7 @@ export default function ItinerarySection({ plan, stays }: { plan: TripPlan; stay
       <div className="flex flex-col gap-8 lg:grid lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[minmax(0,1fr)] lg:items-start lg:gap-10 xl:grid-cols-[minmax(0,1fr)_26rem]">
         {trip ? (
           <div className="relative lg:max-h-full lg:overflow-y-auto">
-            <Calendar trip={trip} days={days} day={day!} cover={cover!} activitiesOn={on} ridesOn={ridesOn} onPick={setPicked} />
+            <Calendar trip={trip} days={days} travelDays={travelDays} day={day!} cover={cover!} activitiesOn={on} ridesOn={ridesOn} onPick={setPicked} />
           </div>
         ) : (
           <div className="flex flex-col items-start gap-1.5 rounded-lg border border-dashed border-line-strong px-5 py-4.5">
@@ -86,26 +89,27 @@ export default function ItinerarySection({ plan, stays }: { plan: TripPlan; stay
             <section aria-labelledby="day-title" className="flex flex-col gap-4 rounded-xl bg-sommet p-4 text-white lg:min-h-0 lg:p-5">
               <div className="flex items-baseline justify-between gap-3">
                 <h3 id="day-title" className="text-lg font-extrabold">{dayLabel(day!)}</h3>
-                <span className="shrink-0 text-sm font-semibold text-white/70">Day {days.indexOf(day!) + 1} of {days.length}</span>
+                <span className="shrink-0 text-sm font-semibold text-white/70">{travel ? travelDayText(day!, trip) : `Day ${days.indexOf(day!) + 1} of ${days.length}`}</span>
               </div>
               {/* The date stays on top and "Add to this day" at the bottom; a busy day scrolls in between. relative keeps the
                   hidden screen-reader texts inside the scrolling box, so they do not make the whole page longer. */}
               <div className="relative flex flex-col gap-4 lg:-mr-2 lg:min-h-0 lg:overflow-y-auto lg:pr-2 lg:[scrollbar-color:rgb(255_255_255/0.28)_transparent] lg:[scrollbar-width:thin]">
-                <NightStay day={day!} trip={trip} stays={stays.stays} />
+                {/* A travel day has only its rides: no night of the trip and no activities */}
+                {!travel && <NightStay day={day!} trip={trip} stays={stays.stays} />}
                 {ridesOn(day!).length > 0 && (
                   <ol aria-label={`Transport on ${dayLabel(day!)}`} className="flex flex-col gap-2">
                     {ridesOn(day!).map(t => <li key={t._id}><TransportOnDay transport={t} /></li>)}
                   </ol>
                 )}
-                <DayActivities day={day!} activities={on(day!)} canChange={canChange} author={author} onEdit={setEditing} />
+                {!travel && <DayActivities day={day!} activities={on(day!)} canChange={canChange} author={author} onEdit={setEditing} />}
               </div>
-              <button
+              {!travel && <button
                 type="button"
                 onClick={() => setEditing(day!)}
                 className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-white/30 py-2.5 text-sm font-bold text-white/85 hover:border-white/60 hover:bg-white/6 hover:text-white"
               >
                 <PlusIcon />Add to this day
-              </button>
+              </button>}
             </section>
           )}
 
@@ -169,13 +173,16 @@ const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
 // The weeks of the trip, Monday to Sunday. Days before and after the trip are greyed out; each trip day is a button
 // with its activities (at most two, then "+ 2 more") and an amber dot when its night has no booked stay.
-function Calendar({ trip, days, day, cover, activitiesOn, ridesOn, onPick }: {
-  trip: TripDays; days: string[]; day: string; cover: ReturnType<typeof nightsCover>
+function Calendar({ trip, days, travelDays, day, cover, activitiesOn, ridesOn, onPick }: {
+  trip: TripDays; days: string[]; travelDays: string[]; day: string; cover: ReturnType<typeof nightsCover>
   activitiesOn: (d: string) => Activity[]; ridesOn: (d: string) => Transport[]; onPick: (d: string) => void
 }) {
-  // From the Monday on or before the first day to the Sunday on or after the last
-  const first = addDays(trip.start, -((fromKey(trip.start).getDay() + 6) % 7))
-  const last = addDays(trip.end, 6 - ((fromKey(trip.end).getDay() + 6) % 7))
+  // From the Monday on or before the first day to the Sunday on or after the last, travel days included
+  const lastTravel = travelDays[travelDays.length - 1]
+  const from = travelDays[0] && travelDays[0] < trip.start ? travelDays[0] : trip.start
+  const to = lastTravel && lastTravel > trip.end ? lastTravel : trip.end
+  const first = addDays(from, -((fromKey(from).getDay() + 6) % 7))
+  const last = addDays(to, 6 - ((fromKey(to).getDay() + 6) % 7))
   const cells: string[] = []
   for (let d = first; d <= last; d = addDays(d, 1)) cells.push(d)
 
@@ -186,6 +193,31 @@ function Calendar({ trip, days, day, cover, activitiesOn, ridesOn, onPick }: {
       </div>
       <div role="group" aria-label="Days of the trip" className="grid grid-cols-7 gap-x-1.5 gap-y-4 sm:gap-x-3 sm:gap-y-6">
         {cells.map(d => {
+          if (travelDays.includes(d)) {
+            // A travel day: a lighter day with a dashed line and the icon of its first ride
+            const active = d === day
+            const ride = ridesOn(d)[0]
+            return (
+              <button
+                key={d}
+                type="button"
+                aria-pressed={active}
+                aria-label={`${dayLabel(d)}, ${travelDayText(d, trip).toLowerCase()}`}
+                onClick={() => onPick(d)}
+                className={cn(
+                  'flex min-h-20 min-w-0 flex-col items-start gap-1.5 border-t-2 border-dashed px-1 pt-2 pb-2 text-left transition-colors sm:min-h-32 sm:px-2',
+                  'focus-visible:outline-2 focus-visible:outline-sommet',
+                  active ? 'border-sommet bg-sommet text-white' : 'border-line-strong bg-white/40 hover:bg-white/70',
+                )}
+              >
+                <span className={cn('text-lg font-semibold sm:text-title', active ? 'text-white' : 'text-subtle')}>{String(fromKey(d).getDate()).padStart(2, '0')}</span>
+                {/* Only the ride's icon under the date: the day is too narrow for a word; the day card says "Day before the trip" */}
+                <span aria-hidden="true" className={cn('flex [&_svg]:size-4', active ? 'text-ciel' : 'text-sommet')}>
+                  <TransportIcon kind={ride.kind} />
+                </span>
+              </button>
+            )
+          }
           if (d < trip.start || d > trip.end) {
             return (
               <div key={d} aria-hidden="true" className="min-h-20 border-t-2 border-line pt-2 sm:min-h-32">
