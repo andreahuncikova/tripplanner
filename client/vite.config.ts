@@ -38,6 +38,8 @@ export default defineConfig({
       workbox: {
         // Only the app's own files are kept offline. Trip data always comes live from the server.
         globPatterns: ['**/*.{js,css,html,svg,png,jpg,webmanifest}'],
+        // Only chat apps read the share image (index.html), so phones do not need to keep it
+        globIgnores: ['og-image.jpg'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api/, /^\/socket\.io/],
       },
