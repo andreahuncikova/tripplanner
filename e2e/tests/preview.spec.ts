@@ -16,8 +16,7 @@ async function signUp(page: Page, name: string) {
 }
 
 async function preview(page: Page, url: string) {
-  const token = await page.evaluate(() => localStorage.getItem('tp_token'))
-  return page.request.post('/api/preview', { data: { url }, headers: { Authorization: `Bearer ${token}` } })
+  return page.request.post('/api/preview', { data: { url } })
 }
 
 test('link preview needs a log-in', async ({ request }) => {

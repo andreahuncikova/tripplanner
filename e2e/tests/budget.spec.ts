@@ -15,8 +15,8 @@ async function signUp(page: Page, name: string) {
 }
 
 async function call(page: Page, method: 'POST', path: string, data?: object) {
-  const token = await page.evaluate(() => localStorage.getItem('tp_token'))
-  return page.request.fetch(path, { method, data, headers: { Authorization: `Bearer ${token}` } })
+  // page.request sends the browser's log-in cookie by itself
+  return page.request.fetch(path, { method, data })
 }
 
 // Mia and Theo in a trip whose destination and dates are known, so the budget is open, both on the Budget tab
@@ -96,8 +96,9 @@ test('an expense in another currency is converted to the group currency', async 
 // screen does not offer. Resolves with the socket and the trip it got back.
 async function openTrip(page: Page, code: string) {
   const { io } = await import('socket.io-client')
-  const token = await page.evaluate(() => localStorage.getItem('tp_token'))
-  const socket = io('http://localhost:3100', { auth: { token }, transports: ['websocket'] })
+  // The socket goes straight to the server with a ticket, like the app's
+  const { ticket } = await (await page.request.get('/api/auth/ticket')).json()
+  const socket = io('http://localhost:3100', { auth: { ticket }, transports: ['websocket'] })
   const trip = await new Promise<{ expenses: { _id: string; description: string }[] }>((resolve, reject) => {
     socket.once('joined', resolve)
     socket.once('connect_error', reject)

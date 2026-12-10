@@ -371,8 +371,8 @@ export function checkActivity(body: unknown, trip: { start: string; end: string 
 }
 
 // ── Transport ─────────────────────────────────────────
-// A flight, train, bus or car ride from the Transport form on the Stays tab. The day must be a day of the trip,
-// so it shows in the Itinerary; the times, the link and the price are optional. The link must be a web address,
+// A flight, train, bus or car ride from the Transport tab. The day must be a day of the trip or a travel day
+// around it (`trip` already includes them), so it shows in the Itinerary; the times, the link and the price are optional. The link must be a web address,
 // because it is opened as a link (a "javascript:" address would run code).
 const TRANSPORT_KINDS = ['flight', 'train', 'bus', 'car'] as const;
 const TRANSPORT_PLACE_MAX = 60;
@@ -390,7 +390,7 @@ export function checkTransport(body: unknown, trip: { start: string; end: string
   if (!from || !to) return { ok: false, error: 'Please write where it goes from and to' };
   if (from.length > TRANSPORT_PLACE_MAX || to.length > TRANSPORT_PLACE_MAX) return { ok: false, error: `A place can have at most ${TRANSPORT_PLACE_MAX} characters` };
   const date = text(b.date).trim();
-  if (!isDay(date) || date < trip.start || date > trip.end) return { ok: false, error: 'Please choose a day of the trip' };
+  if (!isDay(date) || date < trip.start || date > trip.end) return { ok: false, error: 'Please choose a day of the trip, or a travel day just before or after it' };
   const isTime = (t: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
   const time = text(b.time).trim() || null;
   if (time && !isTime(time)) return { ok: false, error: 'Please choose a time' };

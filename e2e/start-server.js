@@ -27,6 +27,8 @@ const server = spawn(process.execPath, ['--import', 'tsx', 'src/server.ts'], {
     EMAIL_DEV_LINKS: '1',
     // The tests try wrong passwords on purpose, all from one address; on Render the limit stays 10
     AUTH_RATE_LIMIT: '1000',
+    // One test sends 70 chat messages at once; on Render a person may send 10 in 10 seconds
+    SOCKET_RATE_LIMIT: '20',
   },
 })
 

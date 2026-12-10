@@ -16,8 +16,8 @@ async function signUp(page: Page, name: string) {
 }
 
 async function call(page: Page, method: 'GET' | 'POST', path: string, data?: object) {
-  const token = await page.evaluate(() => localStorage.getItem('tp_token'))
-  return page.request.fetch(path, { method, data, headers: { Authorization: `Bearer ${token}` } })
+  // page.request sends the browser's log-in cookie by itself
+  return page.request.fetch(path, { method, data })
 }
 
 // The organiser Mia and Theo, each in their own browser, both with the trip's Plan tab open

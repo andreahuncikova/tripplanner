@@ -25,9 +25,9 @@ export default function Profile() {
 
   if (!user) return null
 
-  // Name and photo: the answer has a new log-in token, because the token carries the name
+  // Name and photo: the answer has the changed user; the socket then connects again with the new name
   async function saveProfile(changes: { username?: string; photo?: string | null }) {
-    updateSession(await api<{ token: string; user: User }>('/api/auth/profile', { method: 'PATCH', body: JSON.stringify(changes) }))
+    updateSession(await api<{ user: User }>('/api/auth/profile', { method: 'PATCH', body: JSON.stringify(changes) }))
   }
 
   async function onPhoto(e: ChangeEvent<HTMLInputElement>) {
@@ -146,7 +146,7 @@ export default function Profile() {
           <EditForm onSave={async form => {
             // Typed twice, so a typo cannot lock the user out (EditForm shows the message)
             if (form.get('newPassword') !== form.get('repeatPassword')) throw new Error('The two new passwords are not the same')
-            updateSession(await api<{ token: string; user: User }>('/api/auth/password', {
+            updateSession(await api<{ user: User }>('/api/auth/password', {
               method: 'POST',
               body: JSON.stringify({ currentPassword: form.get('currentPassword'), newPassword: form.get('newPassword') }),
             }))

@@ -20,6 +20,10 @@ export interface NightsCover {
 // A run of nights: first and last night, both included
 export interface DayRange { first: string; last: string }
 
+// Transport may be on a travel day: up to this many days before the trip (a long flight the day before)
+// or after it (getting home the day after)
+export const TRAVEL_DAYS = 2;
+
 export function addDay(day: string, days = 1): string {
   const d = new Date(day + 'T12:00:00Z');
   d.setUTCDate(d.getUTCDate() + days);

@@ -9,6 +9,7 @@ import registerPayments from './payments';
 import registerTransport from './transport';
 import registerGroup from './group';
 import registerStays from './stays';
+import rateLimit from './rateLimit';
 import type { Ctx, IO, Sessions } from '../types';
 
 // This function is called once when the server starts.
@@ -23,6 +24,9 @@ export default function registerAllHandlers(io: IO, sessions: Sessions) {
     // ctx bundles everything the handlers need — we pass it instead of
     // repeating the same parameters in every single handler file
     const ctx: Ctx = { io, sessions, userId, username, color };
+
+    // Too many events from one person (for example a flood of chat messages) are dropped
+    rateLimit(socket);
 
     // Register handlers grouped by feature area
     registerJoin(socket, ctx);           // joining/leaving rooms, disconnect

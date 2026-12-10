@@ -1,6 +1,5 @@
 import type { Stay, StayNights, StayPlatform } from '@shared/types'
 import { daysIn, fromKey } from '../../lib/plan'
-import { API_URL } from '../../lib/api'
 
 // How a stay link is shown, in the Stays tab and in the chat's link cards
 
@@ -20,9 +19,9 @@ export function formatPrice(p: NonNullable<Stay['price']>) {
   catch { return `${p.amount} ${p.currency}` }
 }
 
-// Photos from Google Maps come from our own server (/api/places/…), which is on Render, not on Vercel
+// Photos from Google Maps come from our own server (/api/places/…), read through the app's own address like the API
 export function imageSrc(image: string) {
-  return image.startsWith('/') ? API_URL + image : image
+  return image
 }
 
 // Check-in to check-out: 17 – 20 June is 3 nights

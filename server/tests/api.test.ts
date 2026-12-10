@@ -50,12 +50,18 @@ beforeEach(async () => {
 let n = 0;
 const newEmail = () => `user${++n}@test.dev`;
 
+// The log-in cookie from an answer, as "tp_session=…", ready to send back in a Cookie header
+function cookieOf(res: { headers: Record<string, unknown> }) {
+  const all = (res.headers['set-cookie'] ?? []) as string[];
+  return all.find(c => c.startsWith('tp_session='))?.split(';')[0] ?? '';
+}
+// token: the log-in cookie of this browser
 async function signUp(username = 'Mia', email = newEmail(), password = 'password1') {
   const res = await request(app).post('/api/auth/register').send({ username, email, password });
   expect(res.status).toBe(201);
-  return { token: res.body.token as string, user: res.body.user as { _id: string; username: string }, email, password };
+  return { token: cookieOf(res), user: res.body.user as { _id: string; username: string }, email, password };
 }
-const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
+const auth = (cookie: string) => ({ Cookie: cookie });
 const inDays = (d: number) => new Date(Date.now() + d * 86_400_000).toISOString().slice(0, 10);
 
 // A trip whose destination and dates are known, so it is ready for expenses at once
@@ -67,8 +73,9 @@ async function newTrip(token: string, extra: object = {}) {
 }
 
 // A socket client that has opened the trip; resolves when the server has sent the trip ('joined')
-async function openTrip(token: string, code: string) {
-  const socket = connect(url, { auth: { token }, transports: ['websocket'], forceNew: true });
+async function openTrip(cookie: string, code: string) {
+  const ticket = (await request(app).get('/api/auth/ticket').set(auth(cookie))).body.ticket;
+  const socket = connect(url, { auth: { ticket }, transports: ['websocket'], forceNew: true });
   sockets.push(socket);
   await new Promise<void>((resolve, reject) => {
     socket.once('joined', () => resolve());
@@ -116,21 +123,65 @@ describe('log-in and sign-up', () => {
     expect(injection.status).toBe(400);
   });
 
-  it('refuses requests without a valid token', async () => {
+  it('refuses requests without a valid log-in cookie', async () => {
     expect((await request(app).get('/api/auth/me')).status).toBe(401);
-    expect((await request(app).get('/api/auth/me').set(auth('not-a-token'))).status).toBe(401);
+    expect((await request(app).get('/api/auth/me').set(auth('tp_session=not-a-token'))).status).toBe(401);
     expect((await request(app).get('/api/groups')).status).toBe(401);
+  });
+
+  it('keeps the log-in in an httpOnly cookie, never in the answer', async () => {
+    const res = await request(app).post('/api/auth/register').send({ username: 'Mia', email: newEmail(), password: 'password1' });
+    const cookie = ((res.headers['set-cookie'] ?? []) as unknown as string[]).find(c => c.startsWith('tp_session='))!;
+    expect(cookie).toMatch(/HttpOnly/);
+    expect(cookie).toMatch(/SameSite=Lax/);
+    expect(res.body.token).toBeUndefined();
+  });
+
+  it('ends the session at once on log-out, also for a copy of the cookie', async () => {
+    const mia = await signUp();
+    const out = await request(app).post('/api/auth/logout').set(auth(mia.token));
+    expect(out.status).toBe(200);
+    // The cookie is removed from the browser…
+    expect(String(out.headers['set-cookie'])).toMatch(/tp_session=;/);
+    // …and someone who had copied it cannot use it any more
+    expect((await request(app).get('/api/auth/me').set(auth(mia.token))).status).toBe(401);
   });
 
   it('logs other devices out after a password change', async () => {
     const mia = await signUp();
+    const laptop = cookieOf(await request(app).post('/api/auth/login').send({ email: mia.email, password: mia.password }));
+    expect((await request(app).get('/api/auth/me').set(auth(laptop))).status).toBe(200);
     const change = await request(app).post('/api/auth/password').set(auth(mia.token))
       .send({ currentPassword: mia.password, newPassword: 'new-password1' });
     expect(change.status).toBe(200);
-    // The old token (another device) stops working, the new one in the answer works
-    expect((await request(app).get('/api/auth/me').set(auth(mia.token))).status).toBe(401);
-    expect((await request(app).get('/api/auth/me').set(auth(change.body.token))).status).toBe(200);
+    // The other device stops working; this one stays logged in
+    expect((await request(app).get('/api/auth/me').set(auth(laptop))).status).toBe(401);
+    expect((await request(app).get('/api/auth/me').set(auth(mia.token))).status).toBe(200);
     expect((await request(app).post('/api/auth/login').send({ email: mia.email, password: 'new-password1' })).status).toBe(200);
+  });
+
+  it('refuses a change sent from another website (CSRF)', async () => {
+    const mia = await signUp();
+    const res = await request(app).post('/api/groups').set(auth(mia.token)).set('Origin', 'https://evil.example')
+      .send({ name: 'Lisbon', currency: 'EUR' });
+    expect(res.status).toBe(403);
+  });
+
+  it('only lets a socket in with a ticket from a logged-in session', async () => {
+    const refused = (auth: object) => new Promise<boolean>(resolve => {
+      const s = connect(url, { auth, transports: ['websocket'], forceNew: true });
+      sockets.push(s);
+      s.once('connect', () => resolve(false));
+      s.once('connect_error', () => resolve(true));
+    });
+    expect(await refused({})).toBe(true);
+    const mia = await signUp();
+    // The log-in cookie itself is not a ticket
+    expect(await refused({ ticket: mia.token.replace('tp_session=', '') })).toBe(true);
+    const ticket = (await request(app).get('/api/auth/ticket').set(auth(mia.token))).body.ticket;
+    await request(app).post('/api/auth/logout').set(auth(mia.token));
+    // After log-out a ticket from before does not work either
+    expect(await refused({ ticket })).toBe(true);
   });
 });
 
@@ -306,5 +357,52 @@ describe('changing the months', () => {
     await new Promise(resolve => miaSocket.once('state', resolve));
     expect(await ask<Answer>(miaSocket, 'trip:setWindow', { fromMonth: month(40), toMonth: month(100) }))
       .toEqual({ error: "The months can only be changed while everyone marks the days they can't travel" });
+  });
+});
+
+// ── Files and the socket limit ──────────────────────
+describe('files', () => {
+  // The smallest real PNG: one transparent pixel
+  const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+  const upload = (cookie: string, query: string) => request(app).post(`/api/files${query}`).set(auth(cookie))
+    .set('Content-Type', 'image/png').set('X-File-Name', 'photo.png').send(PNG);
+
+  it('shows a chat photo only to the trip\'s members, and nothing without a log-in', async () => {
+    const mia = await signUp('Mia');
+    const leo = await signUp('Leo');
+    const code = await newTrip(mia.token);
+    const up = await upload(mia.token, `?kind=chat&trip=${code}`);
+    expect(up.status).toBe(201);
+
+    expect((await request(app).get(up.body.url)).status).toBe(401);
+    // Leo is logged in but not in the trip: as if the file did not exist
+    expect((await request(app).get(up.body.url).set(auth(leo.token))).status).toBe(404);
+    const own = await request(app).get(up.body.url).set(auth(mia.token));
+    expect(own.status).toBe(200);
+    expect(own.headers['content-type']).toBe('image/png');
+  });
+
+  it('shows a profile photo to anyone logged in', async () => {
+    const mia = await signUp('Mia');
+    const leo = await signUp('Leo');
+    const up = await upload(mia.token, '?kind=avatar');
+    expect(up.status).toBe(201);
+    expect((await request(app).get(up.body.url).set(auth(leo.token))).status).toBe(200);
+    expect((await request(app).get(up.body.url)).status).toBe(401);
+  });
+});
+
+describe('socket rate limit', () => {
+  it('drops chat messages over 10 in 10 seconds and says why', async () => {
+    const mia = await signUp('Mia');
+    const code = await newTrip(mia.token);
+    const socket = await openTrip(mia.token, code);
+    const warned = new Promise<string>(resolve => socket.once('err', resolve));
+    let arrived = 0;
+    socket.on('msg', () => { arrived += 1; });
+    for (let i = 0; i < 12; i++) socket.emit('msg', `Hello ${i}`);
+    expect(await warned).toBe('Too many actions at once — please wait a few seconds');
+    await new Promise(resolve => setTimeout(resolve, 300));
+    expect(arrived).toBe(10);
   });
 });

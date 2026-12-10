@@ -18,8 +18,7 @@ async function signUp(page: Page) {
 
 // The trip as its members get it from the server
 async function summary(page: Page, code: string) {
-  const token = await page.evaluate(() => localStorage.getItem('tp_token'))
-  const r = await page.request.get(`/api/groups/${code}/summary`, { headers: { Authorization: `Bearer ${token}` } })
+  const r = await page.request.get(`/api/groups/${code}/summary`)
   return r.json()
 }
 
@@ -128,8 +127,7 @@ test('every currency with an exchange rate can be chosen, and the server refuses
   const count = await select.locator('option').count()
   expect(count).toBeGreaterThanOrEqual(13)
 
-  const token = await page.evaluate(() => localStorage.getItem('tp_token'))
-  const made = await page.request.post('/api/groups', { headers: { Authorization: `Bearer ${token}` }, data: { name: 'Gold', currency: 'XAU' } })
+  const made = await page.request.post('/api/groups', { data: { name: 'Gold', currency: 'XAU' } })
   expect(made.status()).toBe(400)
   expect((await made.json()).error).toContain('no exchange rate')
 })

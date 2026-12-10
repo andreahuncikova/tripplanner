@@ -23,8 +23,8 @@ async function logIn(page: Page, email: string, password: string) {
 }
 
 const call = async (page: Page, method: 'GET' | 'POST', path: string, data?: object) => {
-  const token = await page.evaluate(() => localStorage.getItem('tp_token'))
-  return page.request.fetch(path, { method, data, headers: { Authorization: `Bearer ${token}` } })
+  // page.request sends the browser's log-in cookie by itself
+  return page.request.fetch(path, { method, data })
 }
 
 test('a new name and photo show in the profile and in the trips', async ({ page }) => {
@@ -154,7 +154,7 @@ test('a forgotten password is changed with the link from the e-mail', async ({ p
   await expect(page.getByRole('alert')).toContainText('This link does not work any more')
 
   // The old password no longer works, the new one does
-  await page.evaluate(() => localStorage.removeItem('tp_token'))
+  await page.context().clearCookies()
   await logIn(page, email, 'password1')
   await expect(page.getByRole('alert')).toBeVisible()
   await logIn(page, email, 'password2')

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useMatch, useParams } from 'react-router-dom'
 import { cn } from '../../lib/cn'
 import { countdown, people } from '../../lib/trips'
@@ -10,7 +10,8 @@ import { useTripStays } from '../../socket/useTripStays'
 import {
   BackIcon, BudgetIcon, TransportIcon, ChatIcon, ChevronDownIcon, CloseIcon, InviteIcon, ItineraryIcon, LockIcon, MoreIcon, PlanIcon, StaysIcon,
 } from '../../components/layout/icons'
-import { AvatarGroup } from '../../components/ui'
+import { AvatarGroup, useToast } from '../../components/ui'
+import { useSocket } from '../../socket/useSocket'
 import ChatPanel from './ChatPanel'
 import InviteModal from './InviteModal'
 import OnlineStatus from './OnlineStatus'
@@ -31,6 +32,15 @@ const LOCKED = 'Opens when the dates are confirmed'
 // Desktop: the sections as tabs under the trip name, and the chat in a window opened from a bubble.
 export default function TripLayout() {
   const { tripId = '' } = useParams()
+  // A message from the server that is not the answer to a form, e.g. "Too many actions at once" when a chat
+  // message was dropped by the server's rate limit
+  const { socket } = useSocket()
+  const toast = useToast()
+  useEffect(() => {
+    if (!socket) return
+    socket.on('err', toast)
+    return () => { socket.off('err', toast) }
+  }, [socket, toast])
   const [chatOpen, setChatOpen] = useState(false)
   // A trip that was just created opens with "Invite friends" (NewTrip sends { invite: true })
   const location = useLocation()

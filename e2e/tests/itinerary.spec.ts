@@ -12,7 +12,8 @@ async function signUp(page: Page, name: string) {
   await expect(page).toHaveURL(/\/dashboard$/)
 }
 
-const auth = async (page: Page) => ({ Authorization: `Bearer ${await page.evaluate(() => localStorage.getItem('tp_token'))}` })
+// page.request sends the browser's log-in cookie by itself, so no header is needed
+const auth = async (_page: Page) => ({})
 
 // Mia's trip to Bali, 12 – 15 March 2027 (three nights), which Theo joined.
 // Destination and dates are known, so the planning is done and the trip opens on the itinerary.

@@ -2,7 +2,7 @@ import express, { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { Types } from 'mongoose';
 import Group from '../models/Group';
-import { authMiddleware, type AuthRequest } from '../middleware/auth';
+import { authMiddleware, authOrTicket, type AuthRequest } from '../middleware/auth';
 import { normalizeInviteCode } from '../validation';
 import { checkUpload, cleanFileName, isFileKind, UPLOAD_RULES } from '../fileTypes';
 import { deleteFile, findFile, isFileId, MAX_TOTAL_BYTES, openFile, saveFile, totalBytes } from '../files';
@@ -19,13 +19,15 @@ const uploadLimiter = rateLimit({
   message: { error: 'Too many files at once — please try again in a few minutes' },
 });
 
-// Files are shown with <img> and opened as links, which cannot send the log-in token, so reading needs no log-in.
-// The random id in the address protects the file; this limit stops anyone from trying many ids.
+// Files are shown with <img> and opened as links. Those requests go through Vercel to the app's own domain, so the
+// browser sends the log-in cookie with them, and only someone logged in can read a file (see the GET route below).
+// This limit, per person, stops anyone from trying many ids.
 const readLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 600,
+  limit: 1000,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
+  keyGenerator: req => String((req as AuthRequest).user._id),
 });
 
 // POST /api/files?kind=avatar, or ?kind=chat or ?kind=stay with &trip=<invite code>
@@ -33,7 +35,8 @@ const readLimiter = rateLimit({
 // Answer 201 with an UploadedFile, or 400/404/413/507 with { error }.
 router.post(
   '/',
-  authMiddleware,
+  // Uploads go straight to the server (not through Vercel, which limits the size of a request), with a ticket
+  authOrTicket,
   uploadLimiter,
   express.raw({ type: () => true, limit: UPLOAD_RULES.chat.maxBytes + 1024 }),
   async (req, res) => {
@@ -71,13 +74,19 @@ router.post(
   },
 );
 
-// GET /api/files/:id → the file
-router.get('/:id', readLimiter, async (req, res) => {
+// GET /api/files/:id → the file, only for someone logged in. A profile photo is for every logged-in user (it is shown
+// to everyone who shares a trip); a chat file or a stay photo only for the members of its trip. Anyone else gets 404,
+// so they cannot even tell that the file exists.
+router.get('/:id', authMiddleware, readLimiter, async (req, res) => {
   try {
     const { id } = req.params;
     if (!isFileId(id)) return res.status(404).end();
     const f = await findFile(id);
     if (!f) return res.status(404).end();
+    if (f.meta.groupId) {
+      const member = await Group.exists({ _id: f.meta.groupId, 'members.userId': (req as AuthRequest).user._id });
+      if (!member) return res.status(404).end();
+    }
     res.set({
       'Content-Type': f.meta.type,
       'Content-Length': String(f.length),

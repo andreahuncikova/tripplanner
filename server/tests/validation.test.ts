@@ -422,7 +422,7 @@ describe('checkTransport', () => {
   });
 
   it('refuses a day outside the trip, a wrong kind, an empty place and a wrong time', () => {
-    expect(checkTransport({ ...base, date: '2027-03-18' }, trip, 'EUR')).toEqual({ ok: false, error: 'Please choose a day of the trip' });
+    expect(checkTransport({ ...base, date: '2027-03-18' }, trip, 'EUR')).toEqual({ ok: false, error: 'Please choose a day of the trip, or a travel day just before or after it' });
     expect(checkTransport({ ...base, date: '2027-02-30' }, trip, 'EUR').ok).toBe(false);
     expect(checkTransport({ ...base, kind: 'rocket' }, trip, 'EUR').ok).toBe(false);
     expect(checkTransport({ ...base, to: ' ' }, trip, 'EUR').ok).toBe(false);

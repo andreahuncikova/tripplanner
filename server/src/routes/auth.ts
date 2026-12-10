@@ -1,12 +1,12 @@
 import crypto from 'crypto';
 import { Router, Request } from 'express';
-import jwt from 'jsonwebtoken';
 import rateLimit from 'express-rate-limit';
-import User, { SafeUser } from '../models/User';
+import User from '../models/User';
 import Group from '../models/Group';
 import { broadcastState } from '../socket/helpers';
 import type { IO, Sessions } from '../types';
-import { JWT_SECRET, JWT_EXPIRES, COLORS, CLIENT_URLS } from '../config';
+import { COLORS, CLIENT_URLS } from '../config';
+import { clearCookie, endOtherSessions, endSession, readCookie, startSession, ticketFor, verifyToken } from '../session';
 import { deleteFile, fileUrl, findFile } from '../files';
 import { sendMail } from '../mailer';
 import { authMiddleware, AuthRequest } from '../middleware/auth';
@@ -14,14 +14,8 @@ import { checkEmailChange, checkForgotPassword, checkLogin, checkPasswordChange,
 
 const router = Router();
 
-// Creates a signed JWT. The client keeps it and sends it in the Authorization header (see middleware/auth.ts).
-// tv is the user's current token version: changing the password raises it and older tokens stop working.
-function issueToken(user: SafeUser & { tokenVersion: number }): string {
-  return jwt.sign(
-    { _id: user._id, email: user.email, username: user.username, color: user.color, tv: user.tokenVersion },
-    JWT_SECRET, { algorithm: 'HS256', expiresIn: JWT_EXPIRES }
-  );
-}
+// The sockets of a logged-out device are closed through Socket.IO
+const liveIo = (req: Request) => (req.app.locals.live as { io: IO } | undefined)?.io;
 
 // Max 10 failed attempts per IP address in 15 minutes, so passwords cannot be guessed by trying many times.
 // Successful requests are not counted, so a normal user is never blocked.
@@ -32,6 +26,18 @@ const authLimiter = rateLimit({
   skipSuccessfulRequests: true,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
+  message: { error: 'Too many attempts — please try again in 15 minutes' },
+});
+
+// The IP limit alone could be avoided by someone who sends each guess from another address, so each account also
+// allows at most 10 wrong passwords in 15 minutes, whatever address they come from
+const accountLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: Number(process.env.AUTH_RATE_LIMIT) || 10,
+  skipSuccessfulRequests: true,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  keyGenerator: req => `email:${String(req.body?.email ?? '').trim().toLowerCase()}`,
   message: { error: 'Too many attempts — please try again in 15 minutes' },
 });
 
@@ -47,8 +53,8 @@ router.post('/register', authLimiter, async (req, res) => {
     // Assign a random color from the palette for this user's avatar
     const color = COLORS[Math.floor(Math.random() * COLORS.length)];
     const user  = await User.create({ email, password, username, color });
-    const token = issueToken(user);
-    res.status(201).json({ token, user: user.toSafe() });
+    await startSession(req, res, user._id);
+    res.status(201).json({ user: user.toSafe() });
   } catch (e) {
     // Two sign-ups with the same email at the same moment: the unique index in MongoDB stops the second one
     if ((e as { code?: number }).code === 11000)
@@ -59,7 +65,7 @@ router.post('/register', authLimiter, async (req, res) => {
 });
 
 // POST /api/auth/login
-router.post('/login', authLimiter, async (req, res) => {
+router.post('/login', authLimiter, accountLimiter, async (req, res) => {
   try {
     const input = checkLogin(req.body);
     if (!input.ok) return res.status(400).json({ error: input.error });
@@ -68,8 +74,8 @@ router.post('/login', authLimiter, async (req, res) => {
     const user = await User.findOne({ email }).select('+password');
     if (!user || !(await user.comparePassword(password)))
       return res.status(401).json({ error: 'Incorrect email or password' });
-    const token = issueToken(user);
-    res.json({ token, user: user.toSafe() });
+    await startSession(req, res, user._id);
+    res.json({ user: user.toSafe() });
   } catch (e) {
     console.error('[login]', (e as Error).message);
     res.status(500).json({ error: 'Server error — please try again' });
@@ -89,9 +95,10 @@ router.post('/password', authLimiter, authMiddleware, async (req: Request, res) 
       return res.status(401).json({ error: 'Your current password is not correct' });
 
     user.password = input.value.newPassword;   // hashed by the pre-save hook in models/User.ts
-    user.tokenVersion += 1;
     await user.save();
-    res.json({ token: issueToken(user), user: user.toSafe() });
+    // Every other device is logged out; this one stays logged in
+    await endOtherSessions(user._id, (req as AuthRequest).user.sid, liveIo(req));
+    res.json({ user: user.toSafe() });
   } catch (e) {
     console.error('[password]', (e as Error).message);
     res.status(500).json({ error: 'Server error — please try again' });
@@ -99,8 +106,8 @@ router.post('/password', authLimiter, authMiddleware, async (req: Request, res) 
 });
 
 // PATCH /api/auth/profile — a new name and/or photo ({ username }, { photo: "/api/files/<id>" | null }).
-// The trips keep a copy of each member's name and photo, so those copies change too. The name is also in the log-in
-// token, which the chat uses for new messages, so the answer has a new token with the new name.
+// The trips keep a copy of each member's name and photo, so those copies change too. The client then connects
+// its socket again, so the chat uses the new name for new messages.
 router.patch('/profile', authMiddleware, async (req: Request, res) => {
   try {
     const input = checkProfile(req.body);
@@ -139,7 +146,7 @@ router.patch('/profile', authMiddleware, async (req: Request, res) => {
       const old = await findFile(oldPhoto.split('/').pop()!);
       if (old) await deleteFile(old._id).catch(e => console.error('[profile:photo]', (e as Error).message));
     }
-    res.json({ token: issueToken(user), user: user.toSafe() });
+    res.json({ user: user.toSafe() });
   } catch (e) {
     console.error('[profile]', (e as Error).message);
     res.status(500).json({ error: 'Server error — please try again' });
@@ -302,24 +309,43 @@ router.post('/reset', authLimiter, async (req, res) => {
     if (!user) return res.status(400).json({ error: 'This link does not work any more. Ask for a new one.' });
 
     user.password = input.value.password;   // hashed by the pre-save hook in models/User.ts
-    user.tokenVersion += 1;
     user.set('resetTokenHash', null);
     user.set('resetTokenExpires', null);
     await user.save();
-    res.json({ token: issueToken(user), user: user.toSafe() });
+    // Someone may know the old password: every device is logged out, and this browser is logged in again
+    await endOtherSessions(user._id, null, liveIo(req));
+    await startSession(req, res, user._id);
+    res.json({ user: user.toSafe() });
   } catch (e) {
     console.error('[reset]', (e as Error).message);
     res.status(500).json({ error: 'Server error — please try again' });
   }
 });
 
-// POST /api/auth/logout — the client deletes its token. The token itself stays valid until it expires
-// (JWT_EXPIRES); only a password change ends all tokens at once (POST /api/auth/password).
-router.post('/logout', (_req, res) => {
-  res.json({ ok: true });
+// POST /api/auth/logout — the session is deleted, so the cookie stops working at once (also if someone copied it),
+// the cookie is removed from the browser and the device's open sockets are closed
+router.post('/logout', async (req, res) => {
+  try {
+    const cookie = readCookie(req.headers.cookie);
+    if (cookie) {
+      let sid: string | null = null;
+      try { sid = verifyToken(cookie, 'session').sid; } catch { /* already invalid */ }
+      if (sid) await endSession(sid, liveIo(req));
+    }
+    clearCookie(req, res);
+    res.json({ ok: true });
+  } catch (e) {
+    console.error('[logout]', (e as Error).message);
+    res.status(500).json({ error: 'Server error — please try again' });
+  }
 });
 
-// GET /api/auth/me — used on page load to restore the session from the stored token
+// GET /api/auth/ticket — a ticket for the socket or an upload, which go straight to the server without the cookie
+router.get('/ticket', authMiddleware, (req, res) => {
+  res.json({ ticket: ticketFor((req as AuthRequest).user) });
+});
+
+// GET /api/auth/me — on page load: who the log-in cookie belongs to (401 when nobody is logged in)
 router.get('/me', authMiddleware, async (req: Request, res) => {
   try {
     const user = await User.findById((req as AuthRequest).user._id);
