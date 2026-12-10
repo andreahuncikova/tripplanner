@@ -1,6 +1,6 @@
 import type { Transport, TransportKind } from '@shared/types'
 
-// How a ride is written, on the Stays tab and in the Itinerary (TransportSection.tsx)
+// How a ride is written, on the Transport tab and in the Itinerary (TransportSection.tsx)
 
 export const KINDS: { kind: TransportKind; label: string }[] = [
   { kind: 'flight', label: 'Flight' }, { kind: 'train', label: 'Train' }, { kind: 'bus', label: 'Bus' }, { kind: 'car', label: 'Car' },

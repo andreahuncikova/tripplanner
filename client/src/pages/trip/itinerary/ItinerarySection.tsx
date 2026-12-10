@@ -41,7 +41,7 @@ export default function ItinerarySection({ plan, stays }: { plan: TripPlan; stay
   )
   // An activity over several days (a night cruise until the next morning) is on each of its days
   const on = (d: string) => sortByTime(state.activities.filter(a => isOn(a, d)), d)
-  // The flights, trains, buses and cars of a day, from the Stays tab; they come before the activities
+  // The flights, trains, buses and cars of a day, from the Transport tab; they come before the activities
   const ridesOn = (d: string) => byDate((state.transports ?? []).filter(t => t.date === d))
 
   return (

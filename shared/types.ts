@@ -1,5 +1,5 @@
 // Types shared by the client and the server: the data they send each other and every socket event.
-// Written from the current server (models/Group.js and socket/*.js); extend it whenever an event or field changes.
+// Both sides import this file, so when a field or an event changes, TypeScript shows the mistake on both sides.
 // Ids and dates arrive as strings, because everything is sent as JSON.
 
 // ── Data ──────────────────────────────────────────────
@@ -184,7 +184,7 @@ export interface ExpenseShare {
 // The order a trip moves through.
 export type Phase = 'destinations' | 'calendar' | 'date_vote' | 'done'
 
-// The whole trip as the server sends it in 'state' (serialize() in socket/helpers.js).
+// The whole trip as the server sends it in 'state' (serialize() in server/src/socket/helpers.ts).
 export interface TripState {
   // Which trip this is, so a screen can ignore an update meant for a trip it just closed
   inviteCode: string
@@ -291,7 +291,7 @@ export interface ClientToServerEvents {
   'activity:edit': (data: ActivityInput & { id: string }, ack: (result: ActivityResult) => void) => void
   'activity:remove': (activityId: string, ack: (result: ActivityResult) => void) => void
 
-  // Transport on the Stays tab, answered like the activities
+  // The Transport tab, answered like the activities
   'transport:add': (data: TransportInput, ack: (result: TransportResult) => void) => void
   'transport:edit': (data: TransportInput & { id: string }, ack: (result: TransportResult) => void) => void
   'transport:remove': (transportId: string, ack: (result: TransportResult) => void) => void

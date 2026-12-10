@@ -13,7 +13,7 @@ export const deleteUpload = (id: string) => api(`/api/files/${id}`, { method: 'D
 export const formatSize = (bytes: number) =>
   bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`
 
-// Uploading files to our own storage (server/src/files.ts): profile photos and, later, chat photos and PDFs.
+// Uploading files to our own storage (server/src/files.ts): profile photos, photos and PDFs in the chat, and stay photos.
 //
 //   const file = await uploadFile(picked, { kind: 'avatar' })
 //   const file = await uploadFile(picked, { kind: 'chat', trip: inviteCode })

@@ -27,7 +27,7 @@ const sections = [
 ]
 const LOCKED = 'Opens when the dates are confirmed'
 
-// The frame of one trip. Phones: header on top, the sections as tabs at the bottom, chat as the fifth tab.
+// The frame of one trip. Phones: header on top, the sections as tabs at the bottom, chat as the last tab.
 // Desktop: the sections as tabs under the trip name, and the chat in a window opened from a bubble.
 export default function TripLayout() {
   const { tripId = '' } = useParams()

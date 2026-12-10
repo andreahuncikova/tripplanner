@@ -33,7 +33,7 @@ export interface TripPlan {
   markPaid: (toUserId: string, amount: number) => Promise<string | null>
   confirmPayment: (id: string) => Promise<string | null>
   removePayment: (id: string) => Promise<string | null>
-  // Transport on the Stays tab; only who added it, or the organiser, changes or removes it
+  // The Transport tab; only who added it, or the organiser, changes or removes it
   addTransport: (transport: TransportInput) => Promise<string | null>
   editTransport: (id: string, transport: TransportInput) => Promise<string | null>
   removeTransport: (id: string) => Promise<string | null>

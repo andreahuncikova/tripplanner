@@ -2,7 +2,7 @@ import type { HTMLAttributes } from 'react'
 import { cn } from '../../lib/cn'
 
 export interface CardProps extends HTMLAttributes<HTMLDivElement> {
-  // Thick sommet border, e.g. the stay or destination the group picked.
+  // A blue ring (the sommet colour), e.g. the stay or destination the group picked.
   selected?: boolean
   // No padding, for cards that start with a photo.
   flush?: boolean

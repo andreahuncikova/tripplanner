@@ -340,9 +340,9 @@ function WindowRow({ range: r, members, mine, tripDays, onVote }: {
           <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted">
             <span className="shrink-0">{daysText(length)} ·</span>
             {voters.length > 0 && (
-              // The names show at once in a small dark bubble next to the avatars on hover (next to, not above, because the list of windows scrolls and
-              // would cut off a bubble above the first one) (the browser's own title tooltip
-              // waits about two seconds); the avatars ignore the mouse, so their own titles do not pop up as well
+              // On hover the names show in a small dark bubble at once (the browser's own tooltip waits about two seconds).
+              // It sits next to the avatars, not above them, because the list scrolls and would cut off a bubble above the first one.
+              // The avatars ignore the mouse, so their own tooltips do not pop up too.
               <span aria-hidden="true" className="group relative flex shrink-0 -space-x-1">
                 {voters.slice(0, 4).map(v => <Avatar key={v.userId} name={v.username} color={v.color} photo={v.photo} size="xs" className="pointer-events-none size-4.5 text-[9px] ring-1 ring-white" />)}
                 {voters.length > 4 && <span className="flex size-4.5 items-center justify-center rounded-full bg-line text-[9px] font-bold text-subtle ring-1 ring-white">+{voters.length - 4}</span>}
