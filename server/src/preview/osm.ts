@@ -1,10 +1,6 @@
-// The city of a place from OpenStreetMap, for stays whose page gives no city (Booking).
-// Google Maps finds the hotel and where it is (places.ts), but Google's terms do not allow keeping its address,
-// so the city comes from Nominatim, the free search of OpenStreetMap. Its data may be kept, under the ODbL licence,
-// when the app credits "© OpenStreetMap contributors" (shown in the Stays tab and the chat card).
-//
-// Nominatim's usage policy: at most one request per second, a User-Agent that names the app, and no bulk use.
-// We only ask when a stay or a chat link from a booking site is added, remember answers for a day, and wait in line.
+// The city of a stay from OpenStreetMap (Nominatim), when the page gives none (Booking).
+// Google does not allow keeping its address, OpenStreetMap does if the app credits it.
+// Nominatim allows at most one request per second, so we wait in line and remember answers for a day.
 const API = 'https://nominatim.openstreetmap.org/reverse';
 const TIMEOUT_MS = 5_000;
 const USER_AGENT = 'TripPlanner-link-preview/1.0';

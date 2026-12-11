@@ -12,11 +12,10 @@ async function signUp(page: Page, name: string) {
   await expect(page).toHaveURL(/\/dashboard$/)
 }
 
-// page.request sends the browser's log-in cookie by itself, so no header is needed
+// page.request sends the browser's log-in cookie by itself
 const auth = async (_page: Page) => ({})
 
-// Mia's trip to Bali, 12 – 15 March 2027 (three nights), which Theo joined.
-// Destination and dates are known, so the planning is done and the trip opens on the itinerary.
+// Mia's trip to Bali, 12 – 15 March 2027, which Theo joined. Destination and dates are known, so it opens on the itinerary.
 async function tripWithDates(browser: Browser) {
   const mia = await (await browser.newContext()).newPage()
   const theo = await (await browser.newContext()).newPage()

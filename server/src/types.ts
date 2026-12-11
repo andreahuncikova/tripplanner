@@ -1,16 +1,13 @@
 import type { Server, Socket } from 'socket.io';
 import type { ClientToServerEvents, ServerToClientEvents, User } from '../../shared/types';
 
-// The events and the data sent between client and server live in shared/types.ts,
-// so the React client and the server always use the same definitions.
-// This file only adds the types that the server needs for itself.
+// The events shared with the client are in shared/types.ts; these types are only for the server
 export type * from '../../shared/types';
 
-// The logged-in user of a request or socket, read from the database when the session is checked (session.ts):
-// the same fields as the user the client gets, plus the id of the session (one logged-in device)
+// The logged-in user, plus the id of the session (one logged-in device)
 export type JwtUser = User & { sid: string };
 
-// One connected socket — which user it belongs to and which group room it is in
+// One connected socket: its user and the trip it has open
 export interface Session {
   userId: string;
   username: string;
@@ -30,7 +27,7 @@ export interface SocketData {
 export type IO        = Server<ClientToServerEvents, ServerToClientEvents, {}, SocketData>;
 export type AppSocket = Socket<ClientToServerEvents, ServerToClientEvents, {}, SocketData>;
 
-// ctx bundles everything the socket handlers need
+// Everything the socket handlers need
 export interface Ctx {
   io: IO;
   sessions: Sessions;

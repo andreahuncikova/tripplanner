@@ -5,9 +5,8 @@ import { getOnline, sameId, serialize, toClient } from './helpers';
 import type { ActivityResult } from '../../../shared/types';
 import type { AppSocket, Ctx } from '../types';
 
-// The itinerary: activities with a day, a time, a place and a note. Every member may add them,
-// because in most groups the planning is shared; only who added an activity, or the organiser, may change or remove it,
-// as in the baseline. Each event answers with an acknowledgement, so the form can show why something was refused.
+// The itinerary. Every member may add activities; only who added one, or the organiser, may change or remove it.
+// Each event answers, so the form can show why something was refused.
 export default function register(socket: AppSocket, { io, sessions, userId, username }: Ctx) {
   const answer = (ack: unknown) => (typeof ack === 'function' ? ack as (r: ActivityResult) => void : () => {});
 

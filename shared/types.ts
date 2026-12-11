@@ -271,7 +271,6 @@ export interface ClientToServerEvents {
   'dest:suggest': (name: string) => void
   'dest:vote': (destId: string) => void
   'dest:approve': (destId: string) => void
-  'dest:edit': (data: { id: string; name: string }) => void
   'dest:remove': (destId: string) => void
 
   // The organiser changes the months ("YYYY-MM") while the group marks days; answered like the activities
@@ -319,9 +318,6 @@ export interface ClientToServerEvents {
   'stay:edit': (data: StayDetailsInput & { id: string }, done: (result: { ok: true } | { error: string }) => void) => void
   'area:add': (name: string, done: (result: { ok: true; id: string } | { error: string }) => void) => void
   'area:rename': (data: { id: string; name: string }) => void
-
-  'group:leave': () => void
-  'group:delete': () => void
 }
 
 // What the server sends.
@@ -354,7 +350,6 @@ export interface ServerToClientEvents {
   // All stays and areas of the trip, after joining and after every change to them
   stays: (data: StaysState) => void
 
-  'group:left': () => void
   'group:deleted': () => void
 }
 

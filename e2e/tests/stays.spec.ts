@@ -1,7 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test'
 
-// The links use the .invalid domain, which never exists, so the tests need no internet:
-// the preview cannot load and the stay is saved with only its address, as for a site that blocks previews.
+// The .invalid domain never exists, so the tests need no internet; the stay is saved with only its address
 
 const newEmail = () => `e2e-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@test.dev`
 
@@ -187,7 +186,7 @@ test('details a site does not share are added by hand, with a photo, and everyon
   await dialog.getByLabel('Price per night').fill('85,50')
   await dialog.getByLabel('Currency').selectOption('EUR')
   await dialog.getByLabel('Location').fill('Ubud, Indonesia')
-  // The first bytes of a JPG are enough for the server; the browser cannot draw it, so it is sent as it is
+  // The first bytes of a JPG are enough for the server
   await dialog.getByText('Add photo').setInputFiles({
     name: 'villa.jpg', mimeType: 'image/jpeg', buffer: Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from('test photo')]),
   })

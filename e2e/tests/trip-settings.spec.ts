@@ -15,7 +15,7 @@ async function signUp(page: Page, name: string) {
   await expect(page).toHaveURL(/\/dashboard$/)
 }
 
-// The API with the token the app saved after sign-up
+// The API as the logged-in user
 async function call(page: Page, method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, data?: object) {
   // page.request sends the browser's log-in cookie by itself
   return page.request.fetch(path, { method, data })

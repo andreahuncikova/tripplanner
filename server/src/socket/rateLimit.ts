@@ -1,9 +1,7 @@
 import type { AppSocket } from '../types';
 
-// A limit on socket events, like the rate limits on the REST routes. Counted per person (all their open tabs
-// together), in a window of 10 seconds: at most 60 events of any kind, and at most 10 chat messages.
-// An event over the limit is dropped; when it waits for an answer, the answer says why.
-// The end-to-end tests send many messages at once on purpose, so their server sets SOCKET_RATE_LIMIT higher.
+// Per person, in 10 seconds: at most 60 events and 10 chat messages. More are dropped.
+// The end-to-end tests send many messages at once, so they set SOCKET_RATE_LIMIT higher.
 const WINDOW_MS = 10_000;
 const raise = Number(process.env.SOCKET_RATE_LIMIT) || 1;
 const LIMITS: Record<string, number> = { all: 60 * raise, msg: 10 * raise };

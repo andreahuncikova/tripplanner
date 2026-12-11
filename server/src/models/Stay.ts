@@ -1,8 +1,6 @@
 import { Schema, model, InferSchemaType } from 'mongoose';
 
-// One saved stay link of a trip. Stays have their own collection, like the chat messages,
-// so the trip document does not grow with every link and is not loaded whole for a like.
-// The details (title, photo, price, location) come from the link preview and may be missing.
+// One stay link. Own collection, like the messages, so the trip does not grow with every link.
 const StaySchema = new Schema({
   groupId:  { type: Schema.Types.ObjectId, required: true },  // the trip (Group)
   areaId:   { type: Schema.Types.ObjectId, default: null },   // one of the trip's areas, or none yet

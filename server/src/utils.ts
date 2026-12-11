@@ -9,33 +9,30 @@ export interface DateRange {
 
 const EN_MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 
-// Returns the current time as a "HH:MM" string, used for chat message timestamps.
+// The time as "HH:MM", for chat messages
 export function ts(): string {
   const d = new Date();
   return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0');
 }
 
-// When we store a month end like "2026-06-30", the Date constructor with UTC
-// can shift it to June 29 in timezones ahead of UTC (e.g. UTC+2).
-// To fix this, we always recalculate the real last day of the given month
-// using local time, so June always ends on the 30th regardless of timezone.
+// The real last day of the month, so a time zone like UTC+2 cannot turn 30 June into 29 June
 export function snapMonthEnd(dateStr: string): string {
   const d    = new Date(dateStr + 'T12:00:00');
   const last = new Date(d.getFullYear(), d.getMonth() + 1, 0); // day 0 of next month = last day of this month
   return `${last.getFullYear()}-${String(last.getMonth()+1).padStart(2,'0')}-${String(last.getDate()).padStart(2,'0')}`;
 }
 
-// Converts a JavaScript Date object to a "YYYY-MM-DD" string (our date key format).
+// A Date as "YYYY-MM-DD"
 function toKey(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 }
 
-// Returns the number of days between two Date objects (inclusive of both endpoints).
+// Days from a to b, both included
 function daysBetween(a: Date, b: Date): number {
   return Math.round((b.getTime() - a.getTime()) / 86400000) + 1;
 }
 
-// Formats a date range into a human-readable label like "3 – 12 April (10 days)".
+// e.g. "3 – 12 April (10 days)"
 function formatRange(start: Date, end: Date): string {
   const days    = daysBetween(start, end);
   const dayWord = days === 1 ? 'day' : 'days';
@@ -54,7 +51,7 @@ export function formatTripLabel(startKey: string, dur: number): string {
   return formatRange(s, e);
 }
 
-// Core algorithm: finds all consecutive date windows where NOBODY in the group has marked themselves as unavailable.
+// Finds the windows of days when nobody in the group has marked that they cannot travel
 export function computeDateRanges(
   memberIds: string[],                      // user ids of the trip's members
   unavailMap: Record<string, string[]>,
@@ -62,7 +59,7 @@ export function computeDateRanges(
   windowEnd?: string | null,
   minDays = 1,                              // shorter windows are left out, e.g. the trip length the organiser chose
 ): DateRange[] {
-  // Build a set of all days that at least one member can't travel
+  // Every day that at least one member cannot travel
   const blocked        = new Set<string>();
   const allUnavailKeys: string[] = [];
   memberIds.forEach(id => {
@@ -75,14 +72,13 @@ export function computeDateRanges(
   let scanStart: Date, scanEnd: Date;
 
   if (windowStart && windowEnd) {
-    // Admin set an explicit trip window, so scan that exact range
+    // The months the organiser chose
     scanStart = new Date(windowStart + 'T12:00:00');
     const weDate = new Date(windowEnd + 'T12:00:00');
-    // Snap to the real last day of the end month (timezone safety)
     scanEnd = new Date(weDate.getFullYear(), weDate.getMonth() + 1, 0);
     scanStart.setHours(0,0,0,0); scanEnd.setHours(0,0,0,0);
   } else {
-    // No window set — fall back to scanning only the months where someone marked unavailability
+    // No months chosen: the months where someone marked a day
     if (!allUnavailKeys.length) return [];
     const monthStrs = [...new Set(allUnavailKeys.map(d => d.substring(0, 7)))].sort();
     const [fy, fm]  = monthStrs[0].split('-').map(Number);
@@ -93,12 +89,12 @@ export function computeDateRanges(
 
   const ranges: DateRange[] = [];
   const cur       = new Date(scanStart);
-  let windowStart_: Date | null = null; // tracks the start of the current free streak
+  let windowStart_: Date | null = null; // start of the current run of free days
 
   while (cur <= scanEnd) {
     const key = toKey(cur);
     if (blocked.has(key)) {
-      // Hit a blocked day — if we were in a free streak, save it as a range
+      // A blocked day ends the current run of free days
       if (windowStart_) {
         const prev = new Date(cur); prev.setDate(prev.getDate() - 1);
         ranges.push({
@@ -111,13 +107,12 @@ export function computeDateRanges(
         windowStart_ = null;
       }
     } else {
-      // Free day — start a new streak if we don't have one yet
       if (!windowStart_) windowStart_ = new Date(cur);
     }
     cur.setDate(cur.getDate() + 1);
   }
 
-  // If the scan ended while still inside a free streak, save the last range
+  // The run that lasts until the last day
   if (windowStart_) {
     ranges.push({
       label: formatRange(windowStart_, scanEnd),
@@ -128,7 +123,7 @@ export function computeDateRanges(
     });
   }
 
-  // At most 8 windows, counted after the short ones are left out, so many 1-day gaps cannot push the long windows out
+  // Short windows are left out before the 8 are chosen, so 1-day gaps cannot push the long ones out
   return ranges.filter(r => daysBetween(new Date(r.start + 'T12:00:00'), new Date(r.end + 'T12:00:00')) >= minDays).slice(0, 8);
 }
 

@@ -1,8 +1,5 @@
-// One-time change of old trips: chat messages used to be an array inside the trip document,
-// now each one is its own document in the messages collection (models/Message.ts).
-// This turns one old group document into the messages to insert. It only reads the document,
-// so it can be tested without a database.
-// Run it on the database with: npm run migrate:messages   (add -- --apply to really write)
+// One-time move of old chat messages from the trip document to their own collection.
+// npm run migrate:messages   (add -- --apply to really write)
 
 type Doc = Record<string, unknown>;
 
@@ -17,8 +14,7 @@ export interface MovedMessage {
   createdAt: Date;
 }
 
-// Old messages only have "HH:MM", not a date. To keep their order, each one gets the trip's
-// creation time plus its place in the array in milliseconds, so they all sort before new messages.
+// Old messages have only "HH:MM", so each gets the trip's creation time plus its index in ms, to keep the order
 export function messagesToMove(g: Doc): MovedMessage[] {
   if (!Array.isArray(g.messages)) return [];
   const start = g.createdAt instanceof Date ? g.createdAt.getTime() : 0;

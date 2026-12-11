@@ -14,9 +14,7 @@ export function readBearer(header: string | undefined): string | null {
   return type === 'Bearer' && token ? token : null;
 }
 
-// A request that changes something must come from the app itself. SameSite=Lax already keeps the cookie off
-// requests from other sites; this also refuses one whose Origin is another site (defence in depth against CSRF).
-// Requests without an Origin (not from a browser page) carry no cookie of a visitor anyway.
+// A request that changes something must come from the app itself (a second guard against CSRF next to SameSite)
 export function fromOwnSite(req: Request): boolean {
   if (req.method === 'GET' || req.method === 'HEAD') return true;
   const origin = req.get('Origin');
@@ -62,7 +60,6 @@ export async function socketAuth(socket: AppSocket, next: (err?: Error) => void)
   try {
     const user = await sessionUser(verifyToken(ticket, 'ticket'));
     if (!user) return next(new Error('auth'));
-    // socket.data is the place Socket.IO gives us for our own data on each connection
     socket.data.user = user;
     // Logging out closes the sockets of the session (session.ts)
     socket.join(sessionRoom(user.sid));

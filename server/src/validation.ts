@@ -1,4 +1,4 @@
-// Checks the log-in and sign-up forms, chat messages, new trips, trip settings, the planning steps and expenses before anything touches the database.
+// Checks everything the client sends before it touches the database.
 
 import { decimals } from '../../shared/money';
 
@@ -127,7 +127,7 @@ export function checkAreaName(v: unknown): Result<string> {
   return { ok: true, value: name };
 }
 
-// ── Creating a trip ───────────────────────────────────
+// Creating a trip
 const TRIP_NAME_MAX = 60;
 const DESTINATION_MAX = 60;
 const MAX_TRIP_DAYS = 90;      // "we know our dates": at most a 90-day trip
@@ -203,7 +203,7 @@ export function checkWindowMonths(body: unknown, today = new Date().toISOString(
   return { ok: true, value: { start: `${from}-01`, end: lastDayOf(to) } };
 }
 
-// ── Trip settings ─────────────────────────────────────
+// Trip settings
 export interface TripChanges {
   name?: string;
   currency?: string;
@@ -235,7 +235,7 @@ export function checkTripChanges(body: unknown, today = new Date().toISOString()
   return { ok: true, value: changes };
 }
 
-// ── Planning steps ────────────────────────────────────
+// Planning steps
 const MAX_UNAVAILABLE_DAYS = 400;   // more than a year of days; protects the trip document from huge lists
 
 // A suggested destination, e.g. "Bali, Indonesia"
@@ -262,8 +262,7 @@ export function checkTripLength(v: unknown): Result<number> {
   return { ok: true, value: days };
 }
 
-// The organiser confirms one of the free windows. The trip starts on `start` (or the window's first day)
-// and lasts `days` (or the whole window), and it must fit inside the window: nobody may be busy on any of its days.
+// The organiser confirms a free window; the trip must fit inside it
 export function checkConfirmDates(range: { start: string; end: string }, start: unknown, days: number | null | undefined): Result<{ start: string; days: number }> {
   const length = dayDiff(range.start, range.end) + 1;
   const tripDays = days ?? length;
@@ -273,10 +272,8 @@ export function checkConfirmDates(range: { start: string; end: string }, start: 
   return { ok: true, value: { start: first, days: tripDays } };
 }
 
-// ── Stays ─────────────────────────────────────────────
-// The nights of one stay: checkIn is the first night, checkOut the morning the group leaves.
-// When the trip dates are known (first and last day), the nights must lie inside them;
-// null clears the nights again.
+// Stays
+// checkIn is the first night, checkOut the morning the group leaves; both inside the trip
 export function checkStayNights(
   nights: unknown, trip: { start: string; end: string } | null,
 ): Result<{ checkIn: string; checkOut: string; checkInTime: string | null; checkOutTime: string | null } | null> {
@@ -294,8 +291,7 @@ export function checkStayNights(
   return { ok: true, value: { checkIn, checkOut, checkInTime, checkOutTime } };
 }
 
-// The details form of a stay (StayDetailsInput). Text is trimmed and may be empty (= none),
-// the price is per night and rounded to cents, and a new photo must be one of our own uploaded files.
+// The details of a stay. The price is per night; a photo must be one of our own uploaded files.
 export const STAY_TEXT_MAX = 120;
 const STAY_PRICE_MAX = 1_000_000_000;   // a billion, as for expenses (rupiah, dong)
 export interface CheckedStayDetails {
@@ -328,9 +324,8 @@ export function checkStayDetails(body: unknown): Result<CheckedStayDetails> {
   return { ok: true, value: { title: title || null, price, location: location || null, image } };
 }
 
-// ── Itinerary ─────────────────────────────────────────
-// One activity (ActivityInput). Its day must be a day of the trip once the trip has dates;
-// without a day it is an idea for later. The time is optional, "HH:MM".
+// Itinerary
+// One activity. Without a day it is an idea for later.
 const ACTIVITY_TEXT_MAX = 80;
 const ACTIVITY_PLACE_MAX = 120;
 const ACTIVITY_NOTE_MAX = 500;
@@ -370,10 +365,9 @@ export function checkActivity(body: unknown, trip: { start: string; end: string 
   return { ok: true, value: { text: activity, calDate, calTime: calDate ? calTime : null, endDate, endTime, place: place || null, note: note || null } };
 }
 
-// ── Transport ─────────────────────────────────────────
-// A flight, train, bus or car ride from the Transport tab. The day must be a day of the trip or a travel day
-// around it (`trip` already includes them), so it shows in the Itinerary; the times, the link and the price are optional. The link must be a web address,
-// because it is opened as a link (a "javascript:" address would run code).
+// Transport
+// The day must be a trip day or a travel day around it. The link must start with http(s),
+// because a "javascript:" link would run code.
 const TRANSPORT_KINDS = ['flight', 'train', 'bus', 'car'] as const;
 const TRANSPORT_PLACE_MAX = 60;
 const LINK_MAX = 500;
@@ -423,7 +417,7 @@ export function checkTransport(body: unknown, trip: { start: string; end: string
   return { ok: true, value: { kind, from, to, date, time, arriveTime, link, price } };
 }
 
-// ── Expenses ──────────────────────────────────────────
+// Expenses
 const EXPENSE_TEXT_MAX = 80;
 const EXPENSE_MAX = 1_000_000_000;   // a billion, enough for Indonesian rupiah or Vietnamese dong
 
@@ -437,9 +431,8 @@ export interface CheckedExpense {
   shares?: { userId: string; amount: number }[];
 }
 
-// An expense from the Add expense form. members are the user ids of the trip. It is split equally between
-// splitAmongUserIds (none = the whole group), or by exact amounts in shares, which must add up to the amount.
-// Amounts are counted in the smallest unit of the currency (cents), so 0.1 + 0.2 cannot miss 0.3.
+// Split equally (nobody chosen = the whole group) or by exact amounts that add up to the total.
+// Counted in cents, so 0.1 + 0.2 cannot miss 0.3.
 export function checkExpense(body: unknown, members: string[], groupCurrency: string): Result<CheckedExpense> {
   const b = (body ?? {}) as Record<string, unknown>;
   const description = text(b.description).trim();
@@ -479,9 +472,8 @@ export function checkExpense(body: unknown, members: string[], groupCurrency: st
   return { ok: true, value: { ...value, splitAmongUserIds: chosen.length ? chosen : members } };
 }
 
-// ── Payments ──────────────────────────────────────────
-// "I have paid" in Settle up: who got the money and how much, in the group's currency. The payer is the user.
-// Whether the user really owes that person this much is checked against Settle up in socket/payments.ts.
+// Payments
+// "I have paid" in Settle up. Whether the user really owes this much is checked in socket/payments.ts.
 export function checkPayment(body: unknown, members: string[], me: string, currency: string): Result<{ toUserId: string; amount: number }> {
   const b = (body ?? {}) as Record<string, unknown>;
   const toUserId = text(b.toUserId);

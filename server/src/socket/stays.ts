@@ -10,8 +10,7 @@ import { areaForCity, broadcastStays, MAX_AREAS, MAX_STAYS } from '../stays';
 import { sameId } from './helpers';
 import type { AppSocket, Ctx } from '../types';
 
-// Stays tab: save stay links, like them, sort them into areas. Every member may do all of it,
-// because in most groups the planning is shared; only removing a stay is for whoever added it and the organiser.
+// Stays tab. Every member may do everything, only removing a stay is for who added it and the organiser.
 export default function register(socket: AppSocket, { io, sessions, userId }: Ctx) {
   // The open trip with its areas, or null when the socket has no trip open
   async function openTrip() {
@@ -24,9 +23,8 @@ export default function register(socket: AppSocket, { io, sessions, userId }: Ct
   const areaOf = (g: { areas: { _id: unknown }[] }, id: unknown) =>
     id != null && g.areas.some(a => String(a._id) === String(id)) ? String(id) : null;
 
-  // A stay added under All goes into the area of its city, e.g. a hotel in Ubud into "Ubud".
-  // When the trip has no such area yet, it is made, so the group does not have to make areas by hand.
-  // The areas are read again here, because reading the link took a few seconds and someone may have added one.
+  // A hotel in Ubud goes into the area "Ubud", which is made if needed.
+  // The areas are read again, because reading the link took a few seconds.
   async function areaFromCity(groupId: unknown, city: string | undefined): Promise<string | null> {
     const fresh = await Group.findById(groupId, { areas: 1 });
     if (!fresh) return null;
@@ -165,8 +163,7 @@ export default function register(socket: AppSocket, { io, sessions, userId }: Ct
     }
   });
 
-  // Fill in or correct a stay by hand (any member, like the nights). The form sends all four fields,
-  // which replace what the link preview found.
+  // Correcting a stay by hand replaces what the link preview found
   socket.on('stay:edit', async (data, done) => {
     const reply = typeof done === 'function' ? done : () => {};
     try {
@@ -189,11 +186,10 @@ export default function register(socket: AppSocket, { io, sessions, userId }: Ct
         if (!f || f.meta.kind !== 'stay' || String(f.meta.groupId) !== String(g._id)) return reply({ error: 'Please upload the photo again' });
         newPhoto = d.image;
       }
-      // The photo it had before, when it was uploaded by hand and is now replaced or removed: deleted to save space
+      // An old photo uploaded by hand is deleted to save space
       const oldUpload = d.image !== 'keep' ? fileOf(stay.image) : null;
 
-      // A location typed by hand: its first part is the city ("Ubud, Indonesia" → "Ubud"), and OpenStreetMap
-      // is no longer its source. An unchanged location keeps its city and credit.
+      // A location typed by hand: the first part is the city ("Ubud, Indonesia" → "Ubud")
       if (d.location !== (stay.location ?? null)) {
         stay.set({ city: d.location?.split(',')[0].trim() || undefined, cityCredit: undefined });
       }

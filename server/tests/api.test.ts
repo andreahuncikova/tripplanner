@@ -46,7 +46,7 @@ beforeEach(async () => {
   await mongoose.connection.db!.dropDatabase();
 });
 
-// ── Helpers ─────────────────────────────────────────
+// Helpers
 let n = 0;
 const newEmail = () => `user${++n}@test.dev`;
 
@@ -87,7 +87,7 @@ async function openTrip(cookie: string, code: string) {
 const ask = <T>(socket: Socket, event: string, data: unknown) =>
   new Promise<T>(resolve => socket.emit(event, data, (answer: T) => resolve(answer)));
 
-// ── Log-in and sign-up ──────────────────────────────
+// Log-in and sign-up
 describe('log-in and sign-up', () => {
   it('signs up, logs in and restores the session with the token', async () => {
     const mia = await signUp('Mia', 'Mia@Example.com');
@@ -185,7 +185,7 @@ describe('log-in and sign-up', () => {
   });
 });
 
-// ── Trips ───────────────────────────────────────────
+// Trips
 describe('trips', () => {
   it('starts a trip at the first step the group still needs', async () => {
     const mia = await signUp();
@@ -265,7 +265,7 @@ describe('trips', () => {
   });
 });
 
-// ── Expenses (socket events) ────────────────────────
+// Expenses (socket events)
 describe('expenses', () => {
   async function tripWithTwo() {
     const mia = await signUp('Mia');
@@ -316,7 +316,7 @@ describe('expenses', () => {
   });
 });
 
-// ── The months of the trip ──────────────────────────
+// The months of the trip
 describe('changing the months', () => {
   const month = (days: number) => inDays(days).slice(0, 7);
   type Answer = { ok?: true; error?: string };
@@ -360,7 +360,7 @@ describe('changing the months', () => {
   });
 });
 
-// ── Files and the socket limit ──────────────────────
+// Files and the socket limit
 describe('files', () => {
   // The smallest real PNG: one transparent pixel
   const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');

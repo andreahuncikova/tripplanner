@@ -6,14 +6,10 @@ import Session from './models/Session';
 import User from './models/User';
 import type { IO, JwtUser } from './types';
 
-// Logging in, out, and who a request comes from.
-//
-// The log-in token is an httpOnly cookie, so JavaScript in the page cannot read it (an XSS attack cannot steal it).
-// Vercel forwards /api to this server (client/vercel.json), so for the browser the cookie belongs to the app's own
-// domain and is a normal first-party cookie. The token names a session in the database: logging out deletes it.
-//
-// Socket.IO and uploads go straight to this server (Vercel does not forward WebSockets), where the cookie is not sent.
-// For them the client asks for a ticket: a token that works for 2 minutes and only for connecting or uploading.
+// Logging in and out, and who a request comes from.
+// The log-in is an httpOnly cookie that JavaScript cannot read. It names a session in the database,
+// so logging out deletes the session and a copied cookie stops working.
+// The socket and uploads go straight to Render, where the cookie is not sent, so they use a 2-minute ticket.
 
 export const COOKIE = 'tp_session';
 const SESSION_DAYS = 7;
@@ -25,16 +21,15 @@ interface Payload { _id: string; sid: string }
 const sign = (p: Payload, kind: TokenKind, expiresIn: number) =>
   jwt.sign(p, JWT_SECRET, { algorithm: 'HS256', audience: kind, expiresIn });
 
-// Checks the signature, the expiry date and the kind. The algorithm is fixed to HS256, so a token that claims
-// another algorithm (for example "none") is rejected, and a ticket never works as a log-in cookie or the other way.
+// Checks the signature, the expiry and the kind. Only HS256 is accepted (not "none"),
+// and a ticket never works as a log-in or the other way round.
 export function verifyToken(token: string, kind: TokenKind): Payload {
   const p = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'], audience: kind }) as Partial<Payload>;
   if (typeof p._id !== 'string' || typeof p.sid !== 'string') throw new Error('bad token');
   return { _id: p._id, sid: p.sid };
 }
 
-// Logs this browser in: a new session and its cookie. httpOnly: not readable by JavaScript.
-// SameSite=Lax: not sent with a form or request from another site (no CSRF). Secure on Render (https).
+// A new session and its cookie. SameSite=Lax: not sent with a request from another site (CSRF).
 export async function startSession(req: Request, res: Response, userId: unknown): Promise<string> {
   const sid = crypto.randomBytes(24).toString('hex');
   const expiresAt = new Date(Date.now() + SESSION_DAYS * 86_400_000);

@@ -1,6 +1,5 @@
-// Which files may be uploaded, read from the file's own first bytes.
-// The type the browser claims (Content-Type, the file name) is not trusted: anyone can rename a script to .jpg.
-// Kept apart from files.ts so it can be tested without a database.
+// Which files may be uploaded, read from the file's first bytes.
+// The name and Content-Type are not trusted: anyone can rename a script to .jpg.
 
 import type { FileKind } from '../../shared/types';
 
@@ -19,8 +18,7 @@ export function detectType(buf: Buffer): FileType | null {
   return null;
 }
 
-// What each kind of upload may be. The client makes photos smaller before it uploads them,
-// so the limits are well above a normal photo and only stop very large files.
+// The client makes photos smaller first, so these limits only stop very large files
 export const UPLOAD_RULES: Record<FileKind, { types: FileType[]; maxBytes: number }> = {
   avatar: { types: ['image/jpeg', 'image/png', 'image/webp'], maxBytes: 2 * 1024 * 1024 },
   chat:   { types: ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'application/pdf'], maxBytes: 10 * 1024 * 1024 },
@@ -43,8 +41,7 @@ export function checkUpload(kind: FileKind, buf: Buffer): { ok: true; type: File
   return { ok: true, type };
 }
 
-// The file name shown in the chat: no folders, no control characters, at most 120 characters.
-// It is only ever shown as text, never used as a path.
+// The file name shown in the chat: no folders, no control characters, at most 120 characters
 export function cleanFileName(v: unknown): string {
   let name = '';
   try { name = decodeURIComponent(String(v ?? '')); } catch { name = String(v ?? ''); }

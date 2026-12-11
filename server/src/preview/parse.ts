@@ -1,13 +1,11 @@
-// Reads the photo, title, price and location of a stay from the HTML of its page.
-// Only reads text, so it can be tested without the internet. Two kinds of data are used,
-// the ones websites publish on purpose for link previews and search engines:
-//   1. Open Graph and similar <meta> tags (og:title, og:image, product:price:amount…)
-//   2. schema.org JSON-LD (<script type="application/ld+json">), e.g. a Hotel with an address and offers
+// Reads the photo, title, price and location of a stay from its HTML, from what sites publish for link previews:
+//   1. Open Graph <meta> tags (og:title, og:image…)
+//   2. schema.org JSON-LD, e.g. a Hotel with an address and offers
 import type { LinkPreview, StayPlatform } from '../types';
 
 type Json = Record<string, unknown>;
 
-// ── Platform ─────────────────────────────────────────
+// Platform
 const PLATFORMS: [StayPlatform, RegExp][] = [
   ['booking',     /(^|\.)booking\.com$/],
   ['airbnb',      /(^|\.)airbnb\.[a-z.]+$/],
@@ -23,7 +21,7 @@ export function platformOf(url: string): StayPlatform {
   return PLATFORMS.find(([, re]) => re.test(host))?.[0] ?? 'other';
 }
 
-// ── Small HTML helpers ───────────────────────────────
+// HTML helpers
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 
 export function decodeEntities(s: string): string {
@@ -82,7 +80,7 @@ const types = (o: Json) => [o['@type']].flat().map(t => String(t).toLowerCase())
 const LODGING = ['hotel', 'lodgingbusiness', 'hostel', 'motel', 'resort', 'bedandbreakfast', 'campground',
   'vacationrental', 'apartment', 'house', 'accommodation', 'room', 'suite', 'product', 'place'];
 
-// ── Fields ───────────────────────────────────────────
+// Fields
 function absolute(src: string | undefined, base: string): string | undefined {
   if (!src) return undefined;
   try {
@@ -186,7 +184,7 @@ function cityFrom(meta: Map<string, string>, ld: Json[]): string | undefined {
   return clean(meta.get('og:locality'), 60);
 }
 
-// ── The preview ──────────────────────────────────────
+// The preview
 export function parsePreview(html: string, url: string): LinkPreview {
   const meta = metaTags(html);
   const ld = jsonLd(html);
@@ -219,9 +217,8 @@ export function parsePreview(html: string, url: string): LinkPreview {
   };
 }
 
-// ── What the address itself tells ────────────────────
-// Booking shows servers a bot check instead of the hotel page, but its addresses carry the hotel's name
-// and country: booking.com/hotel/vn/freebeach.html → "Freebeach", "Vietnam". Used when the page gave no title.
+// Booking shows servers a bot check, but its address has the name and country:
+// booking.com/hotel/vn/freebeach.html → "Freebeach", "Vietnam"
 const regionNames = new Intl.DisplayNames(['en'], { type: 'region' });
 
 export function detailsFromUrl(url: string): Pick<LinkPreview, 'title' | 'location'> {

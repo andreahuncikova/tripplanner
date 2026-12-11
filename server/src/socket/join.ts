@@ -23,8 +23,7 @@ export default function register(socket: AppSocket, { io, sessions, userId, user
     const n = ++latest;
     try {
       const inviteCode = normalizeInviteCode(data?.code);
-      // Only members open a trip. New members join through POST /api/groups/:code/join,
-      // which is rate-limited so nobody can try out codes here instead
+      // Only members. Joining is POST /api/groups/:code/join, which has a rate limit against guessing codes
       const g = inviteCode && await Group.findOne({ inviteCode, 'members.userId': userId });
       if (n !== latest) return;
       if (!g || !inviteCode) { socket.emit('err', 'Trip not found'); return; }
@@ -34,16 +33,14 @@ export default function register(socket: AppSocket, { io, sessions, userId, user
       // One socket serves the whole app, so a trip opened before this one is left first
       if (sessions[socket.id]?.code !== inviteCode) leaveRoom();
 
-      // Store the session so we can find this user's socket later (e.g. to approve back-requests)
       sessions[socket.id] = { userId, username, color, code: inviteCode, groupId: String(g._id) };
-      // Join the Socket.io room so broadcasts to this group reach this socket
+      // The room is named by the invite code
       socket.join(inviteCode);
 
-      // Send the full group state + the newest messages and the saved ones to the joining client
+      // The trip, the newest messages and the saved ones
       socket.emit('joined', { ...serialize(g, getOnline(sessions, inviteCode)), messages, saved });
       socket.emit('stays', stays);
 
-      // Tell everyone else in the room that someone new joined
       io.to(inviteCode).emit('online', toOnline(getOnline(sessions, inviteCode)));
     } catch (e) { console.error('[join]', (e as Error).message); }
   });

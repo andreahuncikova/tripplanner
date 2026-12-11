@@ -15,10 +15,8 @@ const previewLimiter = rateLimit({
   message: { error: 'Too many links at once — please try again in a few minutes' },
 });
 
-// POST /api/preview { url } → LinkPreview
-// Always answers 200 with what could be read, even when the page shows a bot check instead of the stay:
-// then only the platform (and maybe the title) is known, complete is false and the client asks for the rest.
-// 400 only when the link itself cannot be used.
+// POST /api/preview { url }. Answers with what could be read; behind a bot check complete is false
+// and the client asks the user for the rest.
 router.post('/', authMiddleware, previewLimiter, async (req, res) => {
   try {
     res.json(await getPreview(checkLink(req.body?.url)));

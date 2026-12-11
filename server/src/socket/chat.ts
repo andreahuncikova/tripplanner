@@ -6,9 +6,8 @@ import { fileUrl, findFile, isFileId } from '../files';
 import type { ChatFile } from '../../../shared/types';
 import type { AppSocket, Ctx, IO } from '../types';
 
-// A message with a link gets a preview card in the chat, like in WhatsApp. The server reads the page once,
-// after the message was already sent, so the message never waits for another website; the card follows
-// with 'msg:preview' and is saved with the message for everyone who opens the chat later.
+// A link in a message gets a preview card, like in WhatsApp. The page is read after the message is sent,
+// so the message never waits for another website; the card follows with 'msg:preview'.
 async function addLinkPreview(io: IO, code: string, userId: string, messageId: string, text: string) {
   const url = firstLink(text);
   if (!url) return;
@@ -22,8 +21,7 @@ async function addLinkPreview(io: IO, code: string, userId: string, messageId: s
   io.to(code).emit('msg:preview', { id: messageId, preview });
 }
 
-// The file of a message: a chat file this person uploaded to this trip (POST /api/files?kind=chat),
-// so nobody can show another trip's file, or a profile photo, in the chat. Null when it is not one.
+// Only a chat file this person uploaded to this trip, so nobody can show another trip's file
 async function chatFile(id: unknown, userId: string, groupId: string): Promise<ChatFile | null> {
   if (!isFileId(id)) return null;
   const f = await findFile(id);
@@ -32,8 +30,8 @@ async function chatFile(id: unknown, userId: string, groupId: string): Promise<C
 }
 
 export default function register(socket: AppSocket, { io, sessions, userId, username, color }: Ctx) {
-  // User sends a chat message — save it to the DB and broadcast to the whole room, the sender included.
-  // A plain string is text only; { text, file } also carries a photo or PDF, and the text may then be empty.
+  // A new message is saved and sent to everyone in the trip, the sender too.
+  // { text, file } also carries a photo or PDF.
   socket.on('msg', async data => {
     try {
       const s = sessions[socket.id];
@@ -55,7 +53,6 @@ export default function register(socket: AppSocket, { io, sessions, userId, user
         text = check.value;
       }
 
-      // Saved in the messages collection; the trip document itself does not change
       const msg = await addMessage(s.groupId, { userId, username, color }, text, file);
       io.to(s.code).emit('msg', msg);
       if (msg._id && text) await addLinkPreview(io, s.code, userId, msg._id, text);
@@ -76,8 +73,7 @@ export default function register(socket: AppSocket, { io, sessions, userId, user
     }
   });
 
-  // Save a message to the chat's Saved list or take it out. The list belongs to the whole group,
-  // so any member may do both; everyone with the trip open gets the message as it is now.
+  // The Saved list belongs to the whole group, so any member may save a message or take it out
   socket.on('msg:save', async data => {
     try {
       const s = sessions[socket.id];
@@ -87,7 +83,7 @@ export default function register(socket: AppSocket, { io, sessions, userId, user
     } catch (e) { console.error('[msg:save]', (e as Error).message); }
   });
 
-  // Typing indicator — sent to everyone except the sender (socket.to skips the sender)
+  // "is typing", to everyone except the sender
   socket.on('typing', () => {
     const s = sessions[socket.id];
     if (s) socket.to(s.code).emit('typing', username);

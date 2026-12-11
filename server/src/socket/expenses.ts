@@ -7,15 +7,14 @@ import type { AppSocket, Ctx, ExpenseResult } from '../types';
 type Result = { ok: true; value: CheckedExpense } | { ok: false; error: string };
 
 export default function register(socket: AppSocket, { io, sessions, userId }: Ctx) {
-  // The rules for an expense, the same for adding and changing: who paid and who shares the cost must be members,
-  // the currency must have an exchange rate, and exact amounts must add up to the whole (validation.ts)
+  // The same rules for adding and changing an expense (validation.ts)
   async function check(g: GroupDoc, data: unknown): Promise<Result> {
     const input = checkExpense(data, g.members.map(m => String(m.userId)), g.currency || 'EUR');
     if (!input.ok) return input;
     if (!(await isKnownCurrency(input.value.currency))) return { ok: false, error: 'There is no exchange rate for this currency' };
     return input;
   }
-  // Answers the form, so it can show what went wrong instead of losing the expense without a word
+  // Answers the form, so it can show what went wrong
   const answer = (ack: ((r: ExpenseResult) => void) | undefined, r: ExpenseResult) => { if (typeof ack === 'function') ack(r); };
 
   socket.on('expense:add', async (data, ack) => {

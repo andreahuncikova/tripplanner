@@ -1,7 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-// Only the parts that need no other website: the tests must not depend on Booking or Airbnb being up.
-// Reading real pages is covered by the unit tests in server/tests/preview.test.ts.
+// Only what needs no other website; reading pages is tested in server/tests/preview.test.ts
 
 const newEmail = () => `e2e-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@test.dev`
 

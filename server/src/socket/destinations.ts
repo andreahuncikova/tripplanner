@@ -8,8 +8,7 @@ import type { AppSocket, Ctx } from '../types';
 const MAX_DESTINATIONS = 20;
 
 export default function register(socket: AppSocket, { io, sessions, userId, username }: Ctx) {
-  // Any member can suggest a new destination while the group is choosing one. The same place twice
-  // ("bali" and "Bali") would split the votes, so it is not added again.
+  // "bali" and "Bali" would split the votes, so the same place is not added twice
   socket.on('dest:suggest', async name => {
     try {
       const s = sessions[socket.id];
@@ -20,7 +19,6 @@ export default function register(socket: AppSocket, { io, sessions, userId, user
       if (g.destinations.some(d => d.name.toLowerCase() === input.value.toLowerCase())) return;
       g.destinations.push({ name: input.value, by: username, byUserId: userId, voterIds: [] });
       await g.save();
-      // Only emit the new destination instead of the full state — more efficient
       io.to(s.code).emit('dest:new', toClient(g.destinations.at(-1)));
     } catch (e) { console.error('[dest:suggest]', (e as Error).message); }
   });
@@ -34,17 +32,15 @@ export default function register(socket: AppSocket, { io, sessions, userId, user
       const d = g.destinations.id(destId);
       if (!d) return;
       const alreadyVoted = hasId(d.voterIds, userId);
-      // Remove the user's vote from all destinations first (only one vote allowed at a time)
+      // One vote per person; tapping the same place again takes the vote back
       g.destinations.forEach(x => { x.set('voterIds', x.voterIds.filter(v => !sameId(v, userId))); });
-      // If they hadn't voted for this one yet, add the vote; otherwise it's a toggle-off
       if (!alreadyVoted) d.voterIds.push(objectId(userId));
       await g.save();
       io.to(s.code).emit('state', serialize(g, getOnline(sessions, s.code)));
     } catch (e) { console.error('[dest:vote]', (e as Error).message); }
   });
 
-  // Only the organiser approves, and only while the group is choosing. This moves the group to marking free days,
-  // or straight to the planning phase when the dates were known from the start
+  // The organiser approves the destination; then the group marks days, or plans if the dates are known
   socket.on('dest:approve', async destId => {
     try {
       const s = sessions[socket.id];
@@ -61,22 +57,7 @@ export default function register(socket: AppSocket, { io, sessions, userId, user
     } catch (e) { console.error('[dest:approve]', (e as Error).message); }
   });
 
-  // Only the person who suggested it or the admin can edit/remove
-  socket.on('dest:edit', async ({ id, name }) => {
-    try {
-      const s = sessions[socket.id];
-      const input = checkDestinationName(name);
-      if (!s || !input.ok) return;
-      const g = await Group.findOne({ inviteCode: s.code });
-      if (!g || g.phase !== 'destinations') return;
-      const dest = g.destinations.find(d => String(d._id) === String(id));
-      if (!dest || (!sameId(dest.byUserId, userId) && !sameId(g.adminUserId, userId))) return;
-      dest.name = input.value;
-      await g.save();
-      io.to(s.code).emit('state', serialize(g, getOnline(sessions, s.code)));
-    } catch (e) { console.error('[dest:edit]', (e as Error).message); }
-  });
-
+  // Only who suggested it, or the organiser, may remove it
   socket.on('dest:remove', async destId => {
     try {
       const s = sessions[socket.id];

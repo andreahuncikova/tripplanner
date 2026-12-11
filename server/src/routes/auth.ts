@@ -17,9 +17,7 @@ const router = Router();
 // The sockets of a logged-out device are closed through Socket.IO
 const liveIo = (req: Request) => (req.app.locals.live as { io: IO } | undefined)?.io;
 
-// Max 10 failed attempts per IP address in 15 minutes, so passwords cannot be guessed by trying many times.
-// Successful requests are not counted, so a normal user is never blocked.
-// The end-to-end tests try wrong passwords on purpose from one address, so their server sets AUTH_RATE_LIMIT higher.
+// At most 10 wrong passwords per IP address in 15 minutes, against guessing. Successful log-ins are not counted.
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: Number(process.env.AUTH_RATE_LIMIT) || 10,
@@ -29,8 +27,7 @@ const authLimiter = rateLimit({
   message: { error: 'Too many attempts — please try again in 15 minutes' },
 });
 
-// The IP limit alone could be avoided by someone who sends each guess from another address, so each account also
-// allows at most 10 wrong passwords in 15 minutes, whatever address they come from
+// The same limit per account, for someone who sends each guess from another address
 const accountLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: Number(process.env.AUTH_RATE_LIMIT) || 10,
@@ -50,13 +47,12 @@ router.post('/register', authLimiter, async (req, res) => {
     if (await User.findOne({ email }))
       return res.status(409).json({ error: 'Email already in use' });
 
-    // Assign a random color from the palette for this user's avatar
     const color = COLORS[Math.floor(Math.random() * COLORS.length)];
     const user  = await User.create({ email, password, username, color });
     await startSession(req, res, user._id);
     res.status(201).json({ user: user.toSafe() });
   } catch (e) {
-    // Two sign-ups with the same email at the same moment: the unique index in MongoDB stops the second one
+    // Two sign-ups with the same e-mail at once: the unique index stops the second one
     if ((e as { code?: number }).code === 11000)
       return res.status(409).json({ error: 'Email already in use' });
     console.error('[register]', (e as Error).message);
@@ -70,7 +66,7 @@ router.post('/login', authLimiter, accountLimiter, async (req, res) => {
     const input = checkLogin(req.body);
     if (!input.ok) return res.status(400).json({ error: input.error });
     const { email, password } = input.value;
-    // .select('+password') is needed because password has select:false in the schema
+    // The password is not read by default (select: false in the schema)
     const user = await User.findOne({ email }).select('+password');
     if (!user || !(await user.comparePassword(password)))
       return res.status(401).json({ error: 'Incorrect email or password' });
@@ -82,9 +78,7 @@ router.post('/login', authLimiter, accountLimiter, async (req, res) => {
   }
 });
 
-// POST /api/auth/password — change the password.
-// The token version goes up, so every older token stops working and other devices are logged out.
-// This device gets a new token in the answer and stays logged in.
+// POST /api/auth/password: other devices are logged out, this one stays logged in
 router.post('/password', authLimiter, authMiddleware, async (req: Request, res) => {
   try {
     const input = checkPasswordChange(req.body);
@@ -105,9 +99,7 @@ router.post('/password', authLimiter, authMiddleware, async (req: Request, res) 
   }
 });
 
-// PATCH /api/auth/profile — a new name and/or photo ({ username }, { photo: "/api/files/<id>" | null }).
-// The trips keep a copy of each member's name and photo, so those copies change too. The client then connects
-// its socket again, so the chat uses the new name for new messages.
+// PATCH /api/auth/profile: a new name or photo. The trips keep a copy of them, so the copies change too.
 router.patch('/profile', authMiddleware, async (req: Request, res) => {
   try {
     const input = checkProfile(req.body);
@@ -157,8 +149,7 @@ router.patch('/profile', authMiddleware, async (req: Request, res) => {
 const EMAIL_LINK_HOURS = 24;
 const hashToken = (token: string) => crypto.createHash('sha256').update(token).digest('hex');
 
-// POST /api/auth/email — change the e-mail ({ email, password }). The new address only counts after its owner clicks
-// the link sent to it, so a typo cannot lock anyone out of the account. Until then the old e-mail still logs in.
+// POST /api/auth/email: the new address only counts after the link in it is clicked, so a typo cannot lock anyone out
 router.post('/email', authLimiter, authMiddleware, async (req: Request, res) => {
   try {
     const user = await User.findById((req as AuthRequest).user._id).select('+password');
@@ -204,7 +195,7 @@ router.post('/email', authLimiter, authMiddleware, async (req: Request, res) => 
   }
 });
 
-// DELETE /api/auth/email — forget the new e-mail that was not confirmed yet
+// DELETE /api/auth/email: forget the new e-mail that was not confirmed yet
 router.delete('/email', authMiddleware, async (req: Request, res) => {
   try {
     const user = await User.findById((req as AuthRequest).user._id);
@@ -220,8 +211,8 @@ router.delete('/email', authMiddleware, async (req: Request, res) => {
   }
 });
 
-// POST /api/auth/email/confirm — { token } from the link in the e-mail. Needs no log-in: the link may be opened
-// on another device. The token is random, works once, and only for EMAIL_LINK_HOURS.
+// POST /api/auth/email/confirm: no log-in needed, because the link may be opened on another device.
+// The token works once and only for EMAIL_LINK_HOURS.
 router.post('/email/confirm', authLimiter, async (req, res) => {
   try {
     const token = typeof req.body?.token === 'string' && /^[a-f0-9]{64}$/.test(req.body.token) ? req.body.token : null;
@@ -248,8 +239,7 @@ router.post('/email/confirm', authLimiter, async (req, res) => {
 // How long the link that sets a new password works. Shorter than the e-mail link, because it opens the whole account.
 const RESET_LINK_MINUTES = 60;
 
-// Every "Forgot password?" request sends an e-mail, so it is counted even when it works:
-// at most 5 in 15 minutes from one IP address, so nobody can fill someone's inbox.
+// Each request sends an e-mail, so at most 5 in 15 minutes per IP, so nobody can fill someone's inbox
 const forgotLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: Number(process.env.AUTH_RATE_LIMIT) || 5,
@@ -258,9 +248,8 @@ const forgotLimiter = rateLimit({
   message: { error: 'Too many attempts — please try again in 15 minutes' },
 });
 
-// POST /api/auth/forgot — { email }. Sends a link to choose a new password.
-// The answer is the same whether the e-mail has an account or not, so nobody can find out who uses TripPlanner.
-// Only when the e-mail could not be sent does the user hear it, so they do not wait for nothing.
+// POST /api/auth/forgot: the same answer whether the e-mail has an account or not,
+// so nobody can find out who uses TripPlanner
 router.post('/forgot', forgotLimiter, async (req, res) => {
   try {
     const input = checkForgotPassword(req.body);
@@ -298,9 +287,7 @@ router.post('/forgot', forgotLimiter, async (req, res) => {
   }
 });
 
-// POST /api/auth/reset — { token, password } from the page the link opens. Needs no log-in.
-// Like a password change, the token version goes up, so every device that was logged in is logged out;
-// the answer logs this device in with the new password.
+// POST /api/auth/reset: the new password from the link. All other devices are logged out.
 router.post('/reset', authLimiter, async (req, res) => {
   try {
     const input = checkPasswordReset(req.body);
@@ -322,8 +309,7 @@ router.post('/reset', authLimiter, async (req, res) => {
   }
 });
 
-// POST /api/auth/logout — the session is deleted, so the cookie stops working at once (also if someone copied it),
-// the cookie is removed from the browser and the device's open sockets are closed
+// POST /api/auth/logout: the session is deleted, so the cookie stops working even if someone copied it
 router.post('/logout', async (req, res) => {
   try {
     const cookie = readCookie(req.headers.cookie);
@@ -340,12 +326,12 @@ router.post('/logout', async (req, res) => {
   }
 });
 
-// GET /api/auth/ticket — a ticket for the socket or an upload, which go straight to the server without the cookie
+// GET /api/auth/ticket: for the socket and uploads, which go straight to Render without the cookie
 router.get('/ticket', authMiddleware, (req, res) => {
   res.json({ ticket: ticketFor((req as AuthRequest).user) });
 });
 
-// GET /api/auth/me — on page load: who the log-in cookie belongs to (401 when nobody is logged in)
+// GET /api/auth/me: who is logged in, on page load
 router.get('/me', authMiddleware, async (req: Request, res) => {
   try {
     const user = await User.findById((req as AuthRequest).user._id);

@@ -38,12 +38,11 @@ type UserModel = Model<IUser, {}, IUserMethods>;
 
 const UserSchema = new Schema<IUser, UserModel, IUserMethods>({
   email:    { type: String, required: true, unique: true, lowercase: true, trim: true },
-  // Hides password from queries
+  // Not read unless asked for
   password: { type: String, required: true, minlength: PASSWORD_MIN, select: false },
   username: { type: String, required: true, trim: true, maxlength: 30 },
   color:    { type: String, default: '#4A90A4' },
-  // Every log-in token remembers this number. Changing the password raises it,
-  // so all tokens made before the change stop working (see middleware/auth.ts).
+  // Changing the password raises it, so older log-ins stop working
   tokenVersion: { type: Number, default: 0 },
   // The profile photo: "/api/files/<id>" in the file storage (files.ts), or null for the coloured letter
   photo: { type: String, default: null },
@@ -54,7 +53,7 @@ const UserSchema = new Schema<IUser, UserModel, IUserMethods>({
   resetTokenExpires: { type: Date,   default: null, select: false },
 });
 
-// Hash password before saving
+// bcrypt hash before saving
 UserSchema.pre('save', async function() {
   if (!this.isModified('password')) return;
   this.password = await bcrypt.hash(this.password, 12);
@@ -65,7 +64,6 @@ UserSchema.methods.comparePassword = function(candidate: string) {
   return bcrypt.compare(candidate, this.password);
 };
 
-// Return safe user data
 UserSchema.methods.toSafe = function() {
   return { _id: this._id, email: this.email, username: this.username, color: this.color, photo: this.photo ?? null, pendingEmail: this.pendingEmail ?? null };
 };

@@ -4,21 +4,18 @@ export const MONGO_URI = process.env.MONGO_URI ||
 
 export const PORT = Number(process.env.PORT) || 3000;
 
-// Addresses of the React client that may call this server (CORS), comma-separated.
-// On Render: the Vercel address. Locally the Vite proxy is used, so the default is enough.
+// Where the client runs (the Vercel address on Render), comma-separated; only these may call the server (CORS)
 export const CLIENT_URLS = (process.env.CLIENT_URL || 'http://localhost:5173')
   .split(',').map(url => url.trim().replace(/\/$/, ''));
 
-// Secret used to sign JWT tokens. There is no default value on purpose: the repository is public,
-// so with a known secret anyone could create a valid token for any user.
-// The server refuses to start without a long enough secret.
+// Signs the log-in tokens. No default on purpose: the repository is public, so a known secret
+// would let anyone make a token. The server does not start without one.
 const secret = process.env.JWT_SECRET || '';
 if (secret.length < 32) {
   throw new Error('JWT_SECRET is missing or shorter than 32 characters. Generate one with: ' +
     `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`);
 }
 export const JWT_SECRET  = secret;
-export const JWT_EXPIRES = '7d';
 
-// A palette of colors — one is picked randomly when a user registers and used as their avatar color throughout the app
+// Avatar colours; a new user gets a random one
 export const COLORS = ['#E8572A','#4A90A4','#6BAB5E','#9B59B6','#E67E22','#E91E63','#00BCD4','#3498DB','#1ABC9C','#F39C12'];

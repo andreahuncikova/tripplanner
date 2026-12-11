@@ -12,8 +12,7 @@ async function signUp(page: Page) {
   await expect(page).toHaveURL(/\/dashboard$/)
 }
 
-// Chrome fires "beforeinstallprompt" by itself only when the app is served over HTTPS with a service worker.
-// The test sends the same event, with a fake prompt() that remembers it was called.
+// Chrome sends "beforeinstallprompt" only over HTTPS, so the test sends it with a fake prompt()
 async function offerInstall(page: Page) {
   await page.evaluate(() => {
     const event = new Event('beforeinstallprompt') as Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> }
@@ -25,7 +24,7 @@ async function offerInstall(page: Page) {
 
 const banner = (page: Page) => page.getByRole('region', { name: 'Install the app' })
 
-// The banner is only for phones and tablets (Tailwind pointer-fine:hidden hides it where there is a mouse)
+// The banner is only for phones and tablets (pointer-fine:hidden hides it where there is a mouse)
 test.describe('install banner on a computer', () => {
   test.skip(({ isMobile }) => isMobile, 'computer only')
 

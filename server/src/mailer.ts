@@ -1,10 +1,6 @@
-// Sends the e-mails of the app: the link that confirms a new e-mail address and the "Forgot password?" link (routes/auth.ts).
-// Render's free plan blocks the SMTP ports, so the e-mails go to Brevo (brevo.com) over HTTPS instead. Its free plan sends
-// 300 e-mails a day, and the sender can be an address that was only verified in Brevo, here the Gmail address of the app,
-// so no domain of our own is needed. (We first used Resend, which without a domain only delivers to its account's e-mail.)
-// BREVO_API_KEY is set in server/.env locally and in Render's Environment, never in the code.
-// MAIL_FROM is the sender, e.g. "TripPlanner <team.tripplanner@gmail.com>", and must be a sender verified in Brevo.
-// Without a key (while developing) the e-mail is written to the server's log instead, so the link can still be opened.
+// E-mails: confirming a new e-mail address and "Forgot password?".
+// Render's free plan blocks SMTP, so they are sent through Brevo over HTTPS (300 a day, no own domain needed).
+// Without BREVO_API_KEY (locally) the e-mail is only written to the log, so the link can still be opened.
 
 const BREVO_API = 'https://api.brevo.com/v3/smtp/email';
 const TIMEOUT_MS = 10_000;
@@ -16,8 +12,6 @@ export interface Mail {
   // A button in the HTML version of the e-mail; the text version has the plain link instead
   button?: { label: string; url: string }
 }
-
-export const mailEnabled = () => !!process.env.BREVO_API_KEY;
 
 // Names and addresses go into HTML, so <, > and & must not be read as markup
 const escape = (v: string) => v.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));

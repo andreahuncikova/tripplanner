@@ -1,17 +1,13 @@
 import type { FxRates, FxSource } from '../../shared/types';
 
 // Exchange rates for the budget: how much of each currency one euro buys.
-// The old server asked only Frankfurter, which has the 31 currencies of the European Central Bank,
-// and the client offered 13 of them. ExchangeRate-API has about 160, so a group can pay in Vietnamese
-// dong or Egyptian pounds too. Frankfurter stays as the second source if the first one does not answer.
+// ExchangeRate-API has about 160 currencies; Frankfurter (31) is used if it does not answer.
 
-// The rates change once a day, and ExchangeRate-API blocks a server that asks more than about once an hour,
-// so the answer is kept for 6 hours
+// The rates change once a day and the API blocks servers that ask too often, so they are kept for 6 hours
 const CACHE_MS = 6 * 60 * 60 * 1000;
 const TIMEOUT_MS = 8000;
 
-// Codes in the lists that are not money a traveller pays with: units of account (XDR, CLF), the offshore yuan (CNH),
-// and old currencies that were replaced (HRK by the euro in 2023, SLL by SLE, ZWL by ZWG)
+// Codes nobody pays with, e.g. XDR, or old currencies like HRK (replaced by the euro in 2023)
 const NOT_FOR_TRIPS = new Set(['XDR', 'CLF', 'CNH', 'HRK', 'SLL', 'ZWL']);
 
 // Used when no source answers and nothing is cached yet, e.g. right after a restart without internet
@@ -50,7 +46,7 @@ export function cleanRates(raw: unknown): Record<string, number> {
   return rates;
 }
 
-// The rates with their own memory. fetchFn and now can be replaced in the tests, so they need no internet.
+// fetchFn and now can be replaced in the tests, so they need no internet
 export function createRates(fetchFn: typeof fetch = fetch, now: () => number = Date.now) {
   let cache: { value: FxRates; at: number } | null = null;
 

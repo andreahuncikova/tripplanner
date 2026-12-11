@@ -1,9 +1,7 @@
-// Downloads the HTML of a stay link for the link preview, safely.
-// The address comes from a user, so the server must not become a way into places only it can reach
-// (SSRF): its own computer, Render's internal network, cloud metadata addresses…
+// Downloads the page of a stay link. The link comes from a user, so the server must not open
+// addresses only it can reach, like Render's internal network (SSRF):
 //   - only http and https, only the usual ports
-//   - every address the host name resolves to is checked when connecting (also after each redirect),
-//     so a name that points to a private address is refused
+//   - every address is checked when connecting, also after each redirect
 //   - at most 3 redirects, 8 seconds and 2 MB, and only HTML
 import http from 'node:http';
 import https from 'node:https';
@@ -15,14 +13,14 @@ import type { LookupFunction } from 'node:net';
 const TIMEOUT_MS    = 8_000;
 const MAX_BYTES     = 2 * 1024 * 1024;
 const MAX_REDIRECTS = 3;
-// We say who we are; we do not pretend to be a browser or another company's bot
+// We do not pretend to be a browser
 const USER_AGENT = 'TripPlanner link preview (student project; +https://github.com/andreahuncikova/tripplanner)';
 
 export class PreviewError extends Error {
   constructor(message: string, readonly status: 400 | 422 | 502 = 502) { super(message); }
 }
 
-// ── Which addresses may be fetched ───────────────────
+// Which addresses may be fetched
 function ipv4Blocked(ip: string): boolean {
   const [a, b] = ip.split('.').map(Number);
   return a === 0 || a === 10 || a === 127 || a >= 224          // "this" network, private, loopback, multicast/reserved
@@ -115,7 +113,7 @@ function get(u: URL): Promise<{ status: number; location?: string; body: string 
       let size = 0;
       stream.on('data', (c: Buffer) => {
         size += c.length;
-        // Enough of the page: the tags we need are at the top. Keep what we have and stop downloading.
+        // The tags we need are at the top, so the rest is not downloaded
         if (size > MAX_BYTES) { req.destroy(); resolve({ status, body: Buffer.concat(chunks).toString('utf8') }); return; }
         chunks.push(c);
       });

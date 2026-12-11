@@ -1,7 +1,5 @@
-// One-time change of old trips: votes, "ready" and expenses used to be stored by username,
-// now they are stored by user id (models/Group.ts). This turns one old group document into the update
-// that fixes it. It only reads the document, so it can be tested without a database.
-// Run it on the database with: npm run migrate:user-ids   (add -- --apply to really write)
+// One-time change of old trips from usernames to user ids.
+// npm run migrate:user-ids   (add -- --apply to really write)
 
 type Doc = Record<string, unknown>;
 type Id = { toString(): string };

@@ -53,8 +53,7 @@ async function lastMessages(groupId: GroupId, limit = HISTORY) {
   return list.reverse().map(toChat);
 }
 
-// The messages written before the message beforeId, oldest first, at most `limit`, and whether there are even older ones.
-// Message ids are MongoDB ids, which start with the time they were made, so "older" is "a smaller id".
+// Older messages when the user scrolls up. MongoDB ids start with the time, so "older" means "a smaller id".
 async function olderMessages(groupId: GroupId, beforeId: string, limit = HISTORY) {
   const list = await Message.find({ groupId, _id: { $lt: beforeId } }).sort({ _id: -1 }).limit(limit + 1).lean();
   const more = list.length > limit;

@@ -6,8 +6,7 @@ import { checkConfirmDates, checkTripLength } from '../validation';
 import type { AppSocket, Ctx } from '../types';
 
 export default function register(socket: AppSocket, { io, sessions, userId }: Ctx) {
-  // The organiser sets how many days the trip will last, while the group marks days or votes.
-  // Windows shorter than that cannot be voted on or confirmed
+  // How many days the trip lasts; shorter windows cannot be chosen
   socket.on('trip:setDuration', async dur => {
     try {
       const s = sessions[socket.id];
@@ -30,7 +29,7 @@ export default function register(socket: AppSocket, { io, sessions, userId }: Ct
       if (!g || g.phase !== 'date_vote') return;
       const range = g.dateRanges[idx];
       const alreadyVoted = range ? hasId(range.voterIds, userId) : false;
-      // Clear the user's previous vote across all ranges — one vote at a time
+      // One vote per person, so the old one is removed first
       g.dateRanges.forEach(r => { r.set('voterIds', r.voterIds.filter(v => !sameId(v, userId))); });
       if (!alreadyVoted && range) range.voterIds.push(objectId(userId));
       await g.save();
@@ -38,8 +37,7 @@ export default function register(socket: AppSocket, { io, sessions, userId }: Ct
     } catch (e) { console.error('[range:vote]', (e as Error).message); }
   });
 
-  // The organiser confirms the trip dates inside one free window — moves the group to the planning phase.
-  // The old server took any start day; now the whole trip must fit in the window, so nobody is busy on one of its days
+  // The organiser confirms the dates. The whole trip must fit in the window, so nobody is busy on one of its days.
   socket.on('range:confirm', async data => {
     try {
       const s = sessions[socket.id];
@@ -63,7 +61,7 @@ export default function register(socket: AppSocket, { io, sessions, userId }: Ct
     } catch (e) { console.error('[range:confirm]', (e as Error).message); }
   });
 
-  // Admin moves the whole group back one phase — each step also clears the data from that phase
+  // The organiser goes back one step, which clears that step's data
   socket.on('phase:back', async () => {
     try {
       const s = sessions[socket.id];
@@ -71,7 +69,7 @@ export default function register(socket: AppSocket, { io, sessions, userId }: Ct
       const g = await Group.findOne({ inviteCode: s.code });
       if (!g || String(g.adminUserId) !== String(userId)) return;
       let msg = '';
-      // Steps the group skipped when the trip was created (known destination, known dates) are skipped going back too
+      // Steps skipped when the trip was made are skipped going back too
       if (g.phase === 'done' && g.datesKnown) {
         if (g.destinationKnown) return;                       // nothing to go back to
         g.phase = 'destinations'; g.approvedDest = null; g.set('activities', []);

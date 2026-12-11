@@ -1,11 +1,5 @@
-// Photos from Google Maps (Places API) for stays whose page gives none, e.g. Booking, which shows servers
-// a bot check instead of the hotel. We search for the name and country we read from the link
-// ("Freebeach, Vietnam") and use the photo of the place Google finds.
-// Only on when GOOGLE_PLACES_KEY is set (server/.env locally, Environment on Render); without it nothing changes.
-//
-// Google's terms do not allow keeping Places content, so only the place id is saved with a stay or a message.
-// The photo itself is asked for when someone looks at it (GET /api/places/:placeId/photo) and kept in memory
-// for an hour at most, and the card names its source: "Photo: <author> · Google Maps".
+// Photos from Google Maps for stays whose page has none (Booking). Only with GOOGLE_PLACES_KEY.
+// Google does not allow keeping its content, so only the place id is saved and the photo is asked for when shown.
 const API = 'https://places.googleapis.com/v1';
 const TIMEOUT_MS = 6_000;
 const key = () => process.env.GOOGLE_PLACES_KEY;

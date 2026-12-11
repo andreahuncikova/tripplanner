@@ -12,7 +12,7 @@ async function signUp(page: Page, name: string) {
   await expect(page).toHaveURL(/\/dashboard$/)
 }
 
-// The API with the token the app saved after sign-up
+// The API as the logged-in user
 async function call(page: Page, method: 'POST', path: string, data?: object) {
   // page.request sends the browser's log-in cookie by itself
   return page.request.fetch(path, { method, data })
@@ -91,7 +91,7 @@ test('new messages from others show as a red number on the chat button until the
     ? theo.getByRole('navigation', { name: 'Trip' }).getByRole('link', { name: /^Chat/ })
     : theo.getByRole('button', { name: /^Open group chat/ })
   await expect(chatButton).toBeVisible()
-  // Wait until Theo's trip is open on the socket (the Plan tab shows the steps), so both messages arrive after it
+  // Wait until Theo has the trip open, so both messages arrive after it
   await expect(theo.getByRole('list', { name: 'Planning steps' })).toBeVisible()
   // The old messages of a trip opened for the first time count as read
   await expect(chatButton).not.toHaveAccessibleName(/unread/)
@@ -141,8 +141,7 @@ test('older messages load when the chat is scrolled to the top', async ({ browse
   await expect(list.getByText('Message 10', { exact: true })).toHaveCount(0)
   await expect(list.getByRole('button', { name: 'Show earlier messages' })).toBeAttached()
 
-  // On a phone only the messages scroll, not the whole page with the message field
-  // (on a computer the Chat tab is a card on the page, and the chat usually opens in its window instead)
+  // On a phone only the messages scroll, not the whole page
   if (info.project.name === 'mobile') expect(await theo.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 1)).toBe(true)
 
   // Scrolled to the top, the rest loads by itself, and there is nothing older any more
@@ -156,7 +155,7 @@ test('older messages load when the chat is scrolled to the top', async ({ browse
   await expect(list.getByText('Message 70', { exact: true })).toHaveCount(1)
 })
 
-// A real 1×1 PNG, so the browser can draw it, and the first bytes of a PDF, which is what the server checks
+// A real 1×1 PNG, and the first bytes of a PDF (the server only checks those)
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
 const PDF = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n')
 

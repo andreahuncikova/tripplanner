@@ -1,8 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 
-// End-to-end tests: a real browser uses the app the way a person would.
-// Playwright starts the server (port 3100, with its own empty database) and the client (port 5180) itself,
-// so the tests do not clash with `npm run dev` on 3000 and 5173.
+// A real browser uses the app like a person would. Playwright starts the server (3100, empty database)
+// and the client (5180), so the tests do not clash with `npm run dev`.
 export default defineConfig({
   testDir: './tests',
   fullyParallel: true,
@@ -25,7 +24,7 @@ export default defineConfig({
   webServer: [
     {
       command: 'node start-server.js',
-      // /api/health answers 503 until the database is connected, so the tests only start when everything is ready
+      // 503 until the database is connected, so the tests wait for it
       url: 'http://localhost:3100/api/health',
       timeout: 120_000,
       reuseExistingServer: false,
@@ -36,7 +35,7 @@ export default defineConfig({
       url: 'http://localhost:5180',
       timeout: 60_000,
       reuseExistingServer: false,
-      // The client sends /api and /socket.io to the test server; an empty VITE_API_URL keeps everything on one origin
+      // Empty VITE_API_URL: /api and /socket.io go to the test server
       env: { API_PROXY_TARGET: 'http://localhost:3100', VITE_API_URL: '' },
     },
   ],

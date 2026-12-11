@@ -35,8 +35,7 @@ async function planWithTwo(browser: Browser, trip: object) {
 
 const summary = async (page: Page, code: string) => (await call(page, 'GET', `/api/groups/${code}/summary`)).json()
 const datesHeading = (page: Page) => page.getByRole('heading', { name: "Mark the days you can't travel" })
-// The step that the group is in now, in the planning steps at the top of the card on the Plan tab
-// A section in the switch (the bottom tabs on a phone), which is locked until the dates are confirmed
+// The current planning step, and a section that is locked until the dates are confirmed
 const sectionLink = (page: Page, name: string) => page.getByRole('link', { name: new RegExp(`^${name}`) }).first()
 const currentStep = (page: Page) => page.getByRole('list', { name: 'Planning steps' }).locator('[aria-current="step"]')
 
@@ -76,7 +75,7 @@ test('the group suggests places and votes, and the organiser confirms the winner
   await mia.getByRole('button', { name: 'Add' }).click()
   await theo.getByLabel('Suggest a place').fill('Lisbon')
   await theo.getByRole('button', { name: 'Add' }).click()
-  // Each sees the other's suggestion without reloading
+  // Both see each other's suggestion without reloading
   await expect(mia.getByRole('button', { name: /^Lisbon/ })).toBeVisible()
   await expect(theo.getByRole('button', { name: /^Bali/ })).toBeVisible()
 
@@ -166,7 +165,7 @@ test('everyone marks busy days, the organiser finds free windows and confirms th
   await expect(theo.getByRole('heading', { name: 'Step 3: Vote for your dates' })).toBeVisible()
   await theo.getByRole('button', { name: /^Vote for 11 – / }).click()
   await expect(theo.getByRole('button', { name: /^Your vote 11 – / })).toBeVisible()
-  // Each window shows who voted for it (avatars, and the names for screen readers), not only how many; Mia sees it at once
+  // Each window shows who voted for it, not only how many; Mia sees it at once
   const windows = mia.getByRole('group', { name: 'Free windows' })
   await expect(windows).toContainText('1 vote: Theo')
   await expect(windows).toContainText('0 votes')

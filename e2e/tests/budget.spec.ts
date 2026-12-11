@@ -92,8 +92,7 @@ test('an expense in another currency is converted to the group currency', async 
   await expect(mia.getByRole('listitem').filter({ hasText: 'Museum' })).toContainText('DKK 300')
 })
 
-// Opens a trip with a plain socket, as the app does, but without the screen, so the test can send what the
-// screen does not offer. Resolves with the socket and the trip it got back.
+// A plain socket without the screen, so the test can send what the screen does not offer
 async function openTrip(page: Page, code: string) {
   const { io } = await import('socket.io-client')
   // The socket goes straight to the server with a ticket, like the app's
@@ -184,7 +183,7 @@ test('a payment is marked as paid by the payer and confirmed by the one who got 
 
   const settle = (page: Page) => page.getByRole('region', { name: 'Settle up' })
   const payments = (page: Page) => settle(page).getByRole('list', { name: 'Payments' })
-  // Not paid: Theo paid Mia in his own way (bank, MobilePay, cash) and marks it
+  // Theo paid Mia outside the app (bank, MobilePay, cash) and marks it
   await settle(theo).getByRole('button', { name: 'I have paid' }).click()
   await expect(settle(theo)).toContainText('Everyone has paid their part.')
   await expect(payments(theo)).toContainText('You paid MiaWaiting for Mia€45')

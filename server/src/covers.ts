@@ -1,18 +1,12 @@
-// A photo of the destination for the trip cards on the dashboard, from Unsplash.
-// Only on when UNSPLASH_ACCESS_KEY is set (server/.env locally, Environment on Render); without it the cards
-// show a coloured background instead.
-//
-// Each trip searches once, when the dashboard first lists it with a destination. Unsplash allows keeping the photo's
-// address, so it is saved with the trip, and the browser loads the photo from Unsplash directly: those loads do not
-// count against the limit (50 searches an hour for a new app). The card must name the photographer and Unsplash,
-// with links to both, and the API asks to be told when a photo is used (download_location).
+// A photo of the destination for the trip cards, from Unsplash. Without UNSPLASH_ACCESS_KEY the cards are just coloured.
+// Each trip searches once and saves the photo's address, because Unsplash allows only 50 searches an hour.
+// The card must name the photographer and Unsplash.
 import type { TripCover } from '../../shared/types';
 
 const API = 'https://api.unsplash.com';
 const TIMEOUT_MS = 4_000;
 // Unsplash asks for these on every link back to them
 const UTM = 'utm_source=tripplanner&utm_medium=referral';
-export const UNSPLASH_URL = `https://unsplash.com/?${UTM}`;
 
 const key = () => process.env.UNSPLASH_ACCESS_KEY;
 export const coversEnabled = () => !!key();

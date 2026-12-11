@@ -2,9 +2,8 @@ import './dns';
 import mongoose from 'mongoose';
 import { MONGO_URI } from './config';
 
-// Atlas can be asleep or unreachable when the server starts (this happened on 24 Oct 2026).
-// Mongoose only reconnects by itself after the first connection has worked,
-// so the first connection is retried here until the database answers.
+// Mongoose only reconnects by itself after the first connection worked, so the first one is retried here
+// (on 24 Oct 2026 a paused Atlas cluster made every log-in fail)
 const FIRST_DELAY = 5_000;   // wait 5 s after the first failed attempt
 const MAX_DELAY   = 60_000;  // then double the wait each time, but never more than 1 minute
 
@@ -12,7 +11,7 @@ export async function connectWithRetry() {
   let delay = FIRST_DELAY;
   for (let attempt = 1; ; attempt++) {
     try {
-      // Give up an attempt after 10 s, so we can log it and try again
+      // Gives up an attempt after 10 s, so it can be logged and tried again
       await mongoose.connect(MONGO_URI, { serverSelectionTimeoutMS: 10_000 });
       console.log('✅ MongoDB connected');
       logLaterDisconnects();
@@ -25,8 +24,7 @@ export async function connectWithRetry() {
   }
 }
 
-// After the first connection Mongoose reconnects by itself; we only write it to the log,
-// so it is visible in the Render logs when the database was gone for a while.
+// Later drops are only logged, so they show in the Render logs
 function logLaterDisconnects() {
   mongoose.connection.on('disconnected', () => console.error('❌ MongoDB disconnected — Mongoose is reconnecting'));
   mongoose.connection.on('reconnected',  () => console.log('✅ MongoDB reconnected'));

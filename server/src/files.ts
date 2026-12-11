@@ -1,8 +1,6 @@
-// File storage: chat photos, attachments and profile photos.
-// Render's disk is wiped on every deploy and restart, so the files are kept in MongoDB with GridFS,
-// which splits a file into chunks of 255 KB (collections files.files and files.chunks).
-// No extra service or key is needed, but the free Atlas cluster has 512 MB for everything,
-// so the client makes photos smaller first and the server stops taking files at MAX_TOTAL_BYTES.
+// Chat photos, attachments and profile photos.
+// Render's disk is wiped on every deploy, so the files are kept in MongoDB with GridFS (split into 255 KB chunks).
+// The free Atlas cluster has only 512 MB, so photos are made smaller in the client and there is a total limit.
 
 import crypto from 'crypto';
 import mongoose, { Types } from 'mongoose';
@@ -12,8 +10,8 @@ import type { FileType } from './fileTypes';
 // Leaves room in the 512 MB cluster for the trips, messages and stays themselves
 export const MAX_TOTAL_BYTES = 300 * 1024 * 1024;
 
-// The id in a file's address: 24 random bytes as hex. A MongoDB ObjectId would be partly guessable
-// (it starts with the time), and the address is the only thing that protects a file, because <img> cannot send the log-in token.
+// The id in a file's address: 24 random bytes. A MongoDB id starts with the time, so it could be guessed,
+// and the address is what protects the file (an <img> cannot send the log-in)
 export const newFileId = () => crypto.randomBytes(24).toString('hex');
 export const isFileId = (v: unknown): v is string => typeof v === 'string' && /^[a-f0-9]{48}$/.test(v);
 export const fileUrl = (id: string) => `/api/files/${id}`;

@@ -6,14 +6,12 @@ import { deleteStays, removeLikes } from '../stays';
 import { deleteTripFiles } from '../files';
 import type { ChatMessage, IO, OnlineUser, Session, Sessions, TripState } from '../types';
 
-// Returns the list of users currently connected to a specific group room.
-// We filter the global sessions map by the invite code.
+// The sockets that have this trip open
 function getOnline(sessions: Sessions, code: string): Session[] {
   return Object.values(sessions).filter(s => s.code === code);
 }
 
-// What the client sees of the online list: username and colour, once per person,
-// even when someone has the trip open in two tabs (two sockets, so two sessions).
+// Who is online, once per person even with two tabs open
 function toOnline(list: Session[]): OnlineUser[] {
   const byUser = new Map<string, OnlineUser>();
   for (const s of list) byUser.set(String(s.userId), { username: s.username, color: s.color });
@@ -34,8 +32,7 @@ function memberIds(g: Pick<IGroup, 'members'>, ids: unknown): string[] {
   return [...new Set(ids.map(String))].filter(id => members.has(id));
 }
 
-// When someone leaves a trip, their votes and "I'm done" no longer count.
-// Expenses and payments stay, because money they paid or owe is still part of the trip.
+// When someone leaves, their votes no longer count. Their expenses stay, because the money is still part of the trip.
 function removeMemberTraces(g: IGroup, userId: Id) {
   const without = (list: Id[]) => list.filter(x => !sameId(x, userId));
   g.destinations.forEach(d => { d.voterIds = without(d.voterIds) as typeof d.voterIds; });
@@ -51,17 +48,15 @@ async function deleteTrip(g: GroupDoc) {
   await deleteTripFiles(g._id);
 }
 
-// Only the person who added an expense may change or delete it. In the old app the admin could change
-// everyone's expenses (Table 6). The organiser may only when the author has left the trip, so it is not stuck forever.
+// Only who added an expense may change it. The organiser may only when that person has left the trip.
 function mayChangeExpense(g: Pick<IGroup, 'members' | 'adminUserId'>, authorId: Id, userId: Id): boolean {
   if (sameId(authorId, userId)) return true;
   const authorLeft = !g.members.some(m => sameId(m.userId, authorId));
   return authorLeft && sameId(g.adminUserId, userId);
 }
 
-// Takes someone out of a trip and saves it. When the organiser leaves, the next member becomes the organiser;
-// the last one out deletes the trip. Used by "Leave trip" in Trip settings and by the old socket event.
-// Returns the chat message about it for the others, or null when the trip was deleted.
+// When the organiser leaves, the next member becomes the organiser; the last one out deletes the trip.
+// Returns the chat message for the others, or null when the trip was deleted.
 async function leaveTrip(g: GroupDoc, userId: Id, username: string): Promise<ChatMessage | null> {
   const wasAdmin = sameId(g.adminUserId, userId);
   g.set('members', g.members.filter(m => !sameId(m.userId, userId)));
@@ -81,8 +76,7 @@ async function leaveTrip(g: GroupDoc, userId: Id, username: string): Promise<Cha
     : `${username} left the trip.`);
 }
 
-// Takes sockets out of a trip's room, so they get no more of its messages and cannot send to it:
-// one person's sockets after they left, or everyone's (no userId) after the trip was deleted.
+// Takes one person's sockets (or everyone's, without userId) out of the trip's room
 function closeRoom(io: IO, sessions: Sessions, code: string, userId?: Id) {
   for (const [socketId, s] of Object.entries(sessions)) {
     if (s.code !== code || (userId != null && !sameId(s.userId, userId))) continue;
@@ -91,17 +85,13 @@ function closeRoom(io: IO, sessions: Sessions, code: string, userId?: Id) {
   }
 }
 
-// Socket.IO turns every Mongoose document into JSON before it sends it, so ObjectIds and dates
-// arrive at the client as strings. shared/types.ts describes that JSON.
-// Our schemas still allow empty fields, so TypeScript cannot prove that a document matches the shared type.
-// This is the one place where we tell it that it does.
+// Socket.IO sends documents as JSON, so ids and dates arrive as text, as in shared/types.ts.
+// TypeScript cannot prove that, so we tell it here.
 function toClient<T>(doc: unknown): T {
   return doc as T;
 }
 
-// Converts a full MongoDB group document into a safe object we can send to clients.
-// We pick only the fields the frontend needs — we never expose internal DB fields
-// like _id, __v, or raw MongoDB ObjectIds.
+// Only the fields the client needs, without internal ones like __v
 function serialize(g: IGroup, onlineList?: Session[]): TripState {
   return toClient<TripState>({
     inviteCode:        g.inviteCode,
@@ -129,14 +119,11 @@ function serialize(g: IGroup, onlineList?: Session[]): TripState {
     expenses:          g.expenses,
     // Trips from before payments existed have none
     payments:          g.payments ?? [],
-    // Only send username and color for online users, not their full session data
     online:            toOnline(onlineList || []),
   });
 }
 
-// Fetches the latest group data from the database and sends it to everyone
-// in that group's room. We use .lean() to get a plain JS object instead of
-// a Mongoose document, which is faster and enough for serialization.
+// Sends the newest state of the trip to everyone who has it open
 async function broadcastState(io: IO, sessions: Sessions, code: string) {
   const g = await Group.findOne({ inviteCode: code }).lean();
   if (!g) return;

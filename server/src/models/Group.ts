@@ -1,10 +1,8 @@
 import { Schema, model, InferSchemaType, HydratedDocument } from 'mongoose';
 
 // Chat messages are not stored here but in their own collection (models/Message.ts).
-// _id: false means Mongoose won't add an _id to these sub-documents.
 
-// People are stored by user id, not by username: two members can have the same name,
-// and a name can change. The name fields (by, addedBy, username) are only for display.
+// People are stored by user id, because two members can have the same name and names change
 const DestSchema = new Schema({
   name:     { type: String, required: true },
   by:       String,                                            // name of who suggested it, for display
@@ -20,7 +18,7 @@ const AvailSchema = new Schema({
 const RangeSchema = new Schema({
   label: String, start: String, end: String,
   voterIds: { type: [Schema.Types.ObjectId], default: [] },    // members who voted for this window
-  selected: { type: Boolean,   default: false }, // true once admin confirms this window
+  selected: { type: Boolean,   default: false }, // the organiser confirmed this window
 }, { _id: false });
 
 const ActivitySchema = new Schema({
@@ -89,16 +87,15 @@ const MemberSchema = new Schema({
   joinedAt: { type: Date, default: Date.now },
 }, { _id: false });
 
-// The main document that holds everything for one trip group.
-// The trip moves through 4 phases in order: destinations → calendar → date_vote → done
+// One trip. Its phases: destinations → calendar → date_vote → done
 const GroupSchema = new Schema({
   inviteCode:    { type: String, unique: true, required: true },
   name:          { type: String, required: true },
   adminUserId:   Schema.Types.ObjectId,
   adminUsername: String,
   tripDuration:  { type: Number, default: null },
-  tripWindowStart: { type: String, default: null }, // "YYYY-MM-DD" — first day of the allowed travel period
-  tripWindowEnd:   { type: String, default: null }, // "YYYY-MM-DD" — last day of the allowed travel period
+  tripWindowStart: { type: String, default: null }, // the months the trip can be in, "YYYY-MM-DD"
+  tripWindowEnd:   { type: String, default: null },
   // Set when the trip is created. The group skips the steps it does not need:
   // a known destination skips the destination poll, known dates skip availability and the date vote.
   destinationKnown: { type: Boolean, default: false },
@@ -112,7 +109,7 @@ const GroupSchema = new Schema({
   destinations:      { type: [DestSchema],     default: [] },
   approvedDest:      { type: String,           default: null },
   availability:      { type: [AvailSchema],    default: [] },
-  readyUserIds:      { type: [Schema.Types.ObjectId], default: [] }, // members who confirmed they're done marking days
+  readyUserIds:      { type: [Schema.Types.ObjectId], default: [] }, // "I'm done"
   dateRanges:        { type: [RangeSchema],    default: [] }, // computed free windows, filled by avail:compute
   finalDate:         { type: String,           default: null },
   finalDateLabel:    { type: String,           default: null },
@@ -127,7 +124,7 @@ const GroupSchema = new Schema({
   createdAt:         { type: Date,             default: Date.now },
 });
 
-// TypeScript reads the field types straight from the schema above, so we don't write them twice
+// The types come from the schema, so they are not written twice
 export type IGroup = InferSchemaType<typeof GroupSchema>;
 // A trip loaded from the database, with save() and deleteOne()
 export type GroupDoc = HydratedDocument<IGroup>;

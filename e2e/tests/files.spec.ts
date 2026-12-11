@@ -1,7 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-// The file storage through the real server and database: upload, read, who may do what.
-// Only the API is used; the screens that upload (profile photo, chat) have their own tests.
+// File storage through the API: upload, read, and who may do what
 
 const newEmail = () => `e2e-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@test.dev`
 
@@ -38,7 +37,7 @@ test('a profile photo is saved and can be opened from its address', async ({ bro
 
   // Only someone logged in can read it: another browser without a log-in gets nothing
   expect((await (await browser.newContext()).request.get(`http://localhost:5180${file.url}`)).status()).toBe(401)
-  // In the app the browser sends the log-in cookie with it, like with any <img>; the browser must not guess another type
+  // With the log-in cookie it works, and the browser must not guess another type
   const read = await mia.request.get(file.url)
   expect(read.status()).toBe(200)
   expect(read.headers()['content-type']).toBe('image/jpeg')

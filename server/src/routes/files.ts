@@ -19,9 +19,7 @@ const uploadLimiter = rateLimit({
   message: { error: 'Too many files at once — please try again in a few minutes' },
 });
 
-// Files are shown with <img> and opened as links. Those requests go through Vercel to the app's own domain, so the
-// browser sends the log-in cookie with them, and only someone logged in can read a file (see the GET route below).
-// This limit, per person, stops anyone from trying many ids.
+// Stops anyone from trying many file ids
 const readLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 1000,
@@ -30,12 +28,10 @@ const readLimiter = rateLimit({
   keyGenerator: req => String((req as AuthRequest).user._id),
 });
 
-// POST /api/files?kind=avatar, or ?kind=chat or ?kind=stay with &trip=<invite code>
-// The body is the file itself (not a form), with its name in the X-File-Name header.
-// Answer 201 with an UploadedFile, or 400/404/413/507 with { error }.
+// POST /api/files?kind=avatar|chat|stay. The body is the file itself, its name is in X-File-Name.
 router.post(
   '/',
-  // Uploads go straight to the server (not through Vercel, which limits the size of a request), with a ticket
+  // Uploads go straight to Render, because Vercel limits the size of a request
   authOrTicket,
   uploadLimiter,
   express.raw({ type: () => true, limit: UPLOAD_RULES.chat.maxBytes + 1024 }),
@@ -74,9 +70,8 @@ router.post(
   },
 );
 
-// GET /api/files/:id → the file, only for someone logged in. A profile photo is for every logged-in user (it is shown
-// to everyone who shares a trip); a chat file or a stay photo only for the members of its trip. Anyone else gets 404,
-// so they cannot even tell that the file exists.
+// GET /api/files/:id: a chat or stay file only for the trip's members. Anyone else gets 404,
+// so they cannot tell that the file exists.
 router.get('/:id', authMiddleware, readLimiter, async (req, res) => {
   try {
     const { id } = req.params;
@@ -92,7 +87,7 @@ router.get('/:id', authMiddleware, readLimiter, async (req, res) => {
       'Content-Length': String(f.length),
       // A file never changes under the same address, so the browser may keep it
       'Cache-Control': 'private, max-age=31536000, immutable',
-      // The browser must use our type and never guess another one (for example run a file as HTML)
+      // The browser must not guess another type (e.g. run a file as HTML)
       'X-Content-Type-Options': 'nosniff',
       // Photos are shown in the page; a PDF is downloaded under its own name
       'Content-Disposition': f.meta.type === 'application/pdf'
@@ -105,7 +100,7 @@ router.get('/:id', authMiddleware, readLimiter, async (req, res) => {
   }
 });
 
-// DELETE /api/files/:id — only who uploaded it, for example an old profile photo
+// DELETE /api/files/:id: only who uploaded it
 router.delete('/:id', authMiddleware, async (req, res) => {
   try {
     const { user } = req as AuthRequest;

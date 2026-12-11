@@ -7,9 +7,7 @@ import type { AppSocket, Ctx, TransportResult } from '../types';
 
 const MAX_TRANSPORTS = 100;
 
-// Transport on the Stays tab: how the group travels, with a day of the trip, so it shows in the Itinerary.
-// Like the activities, every member may add it, and only who added it, or the organiser, may change or remove it.
-// Each event answers with an acknowledgement, so the form can show why something was refused.
+// Transport, shown in the Itinerary too. Same rules as activities: who added it, or the organiser, may change it.
 export default function register(socket: AppSocket, { io, sessions, userId }: Ctx) {
   const answer = (ack: unknown) => (typeof ack === 'function' ? ack as (r: TransportResult) => void : () => {});
 

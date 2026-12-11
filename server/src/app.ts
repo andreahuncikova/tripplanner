@@ -1,5 +1,4 @@
-// The Express app, the HTTP server and Socket.IO, without connecting to the database or listening on a port.
-// server.ts starts it for real; the API tests (tests/api.test.ts) start it with a database in memory.
+// The Express app and Socket.IO. server.ts starts them; the API tests start them with a database in memory.
 import express, { Request, Response, NextFunction } from 'express';
 import http         from 'http';
 import { Server }   from 'socket.io';
@@ -17,33 +16,26 @@ import placesRoutes        from './routes/places';
 import fileRoutes          from './routes/files';
 import type { ClientToServerEvents, ServerToClientEvents, SocketData, Sessions } from './types';
 
-// Create the Express app and wrap it in a plain HTTP server.
-// Socket.io needs access to the raw HTTP server, not just Express, so we pass the same server instance to both.
+// Socket.IO needs the plain HTTP server, so Express and Socket.IO share one
 export const app    = express();
 export const server = http.createServer(app);
-// The React client runs on another domain (Vercel), so the browser only lets it call this server
-// if the server allows that domain (CORS). Only the addresses in CLIENT_URL are allowed.
+// The client is on another domain (Vercel), so only the addresses in CLIENT_URL may call the server (CORS)
 export const io     = new Server<ClientToServerEvents, ServerToClientEvents, {}, SocketData>(server, {
   cors: { origin: CLIENT_URLS },
 });
 
-// sessions keeps track of which socket belongs to which user and group,
-// so we can route messages to the correct room.
+// Which user and which trip each connected socket belongs to
 const sessions: Sessions = {};
-// The REST routes need them too, so a change made in Trip settings reaches everyone who has the trip open
+// The REST routes need them too, so a change in Trip settings reaches everyone who has the trip open
 app.locals.live = { io, sessions };
 
-// ── REST API ──────────────────────────────────────────
-// The server only serves the API; the frontend is served by Vercel.
-// The REST requests come through two proxies: Vercel, which forwards /api from the app's domain (client/vercel.json),
-// and Render's own. Each adds the address it got the request from to X-Forwarded-For, so the real visitor IP
-// (used by the rate limits) is the second address from the end. TRUST_PROXY can change the number of proxies.
+// Requests pass two proxies (Vercel and Render), so the visitor's real IP for the rate limits
+// is the second address from the end of X-Forwarded-For
 app.set('trust proxy', Number(process.env.TRUST_PROXY ?? 2));
 app.use(cors({ origin: CLIENT_URLS }));
 app.use(express.json());
 
-// While the database is not connected, answer straight away with 503 (Service Unavailable),
-// instead of letting the request wait and then fail with a general server error.
+// Without a database the API answers 503 at once, instead of waiting and failing with a server error
 function requireDb(_req: Request, res: Response, next: NextFunction) {
   if (isDbReady()) return next();
   res.status(503).json({ error: 'The database is not available right now — please try again in a moment' });
@@ -61,14 +53,12 @@ app.use('/api/preview', requireDb, previewRoutes);   // reads photo, title, pric
 app.use('/api/places',  requireDb, placesRoutes);    // photos from Google Maps for stays without one
 app.use('/api/files',   requireDb, fileRoutes);      // chat photos and files, profile photos (files.ts)
 
-// ── Currency exchange rates  ─────────────────────
-// Every currency the budget can convert, from ExchangeRate-API or Frankfurter (see fx.ts)
+// Exchange rates for the budget (fx.ts)
 app.get('/api/fx-rates', async (_req, res) => {
   res.json(await fxRates.get());
 });
 
-// ── WebSocket setup ───────────────────────────────────
-// socketAuth runs before every new connection — it checks the JWT token and rejects unauthenticated sockets before they can send any events.
+// Checks who the socket belongs to before it can send any event
 io.use(socketAuth);
 
 registerAllHandlers(io, sessions);

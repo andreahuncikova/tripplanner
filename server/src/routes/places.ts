@@ -6,9 +6,8 @@ import { isPlaceId, MAX_PLACE_PHOTOS, photoUri } from '../preview/places';
 
 const router = Router();
 
-// The photos are shown with <img>, which cannot send the log-in token, so this route has no log-in.
-// So it cannot be used to spend our Google quota on any place: it only answers for places
-// that are saved with a stay or a chat message, and at most 300 times per 15 minutes per IP address.
+// No log-in, because <img> loads the photos. So nobody can spend our Google quota, it only answers for places
+// saved with a stay or a message, and at most 300 times in 15 minutes per IP.
 const photoLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 300,

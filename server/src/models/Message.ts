@@ -1,8 +1,6 @@
 import { Schema, model } from 'mongoose';
 
-// One chat message of a trip. Messages used to be an array inside the trip document,
-// which grew with every message and was loaded whole each time anything in the trip changed.
-// Now each message is its own document and the trip is found by groupId.
+// One chat message. They used to be an array in the trip, which was loaded whole on every change.
 const MessageSchema = new Schema({
   groupId:  { type: Schema.Types.ObjectId, required: true },  // the trip (Group) it belongs to
   userId:   Schema.Types.ObjectId,                            // who wrote it; empty for system messages
@@ -15,7 +13,7 @@ const MessageSchema = new Schema({
   file:     { type: new Schema({ url: String, type: { type: String }, name: String, size: Number }, { _id: false }), default: undefined },
   // SavedBy: who put it in the chat's Saved list, and when; empty when it is not saved
   saved:    { type: new Schema({ userId: Schema.Types.ObjectId, username: String, at: Date }, { _id: false }), default: undefined },
-  createdAt: { type: Date, default: Date.now },               // for sorting
+  createdAt: { type: Date, default: Date.now },
 });
 
 // Opening a trip loads its newest messages, so they are indexed by trip and time

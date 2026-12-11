@@ -1,5 +1,4 @@
-// The link preview used by POST /api/preview and by adding a stay (socket/stays.ts):
-// download the page safely, read what it says about itself, remember the answer for an hour.
+// The link preview for the chat and the Stays tab: download the page, read it, remember it for an hour.
 import { checkLink, fetchPage, PreviewError } from './fetchPage';
 import { detailsFromUrl, parsePreview, platformOf } from './parse';
 import { findPlace, placePhotoPath } from './places';
@@ -18,9 +17,8 @@ function remember(key: string, preview: LinkPreview) {
   cache.set(key, { at: Date.now(), preview });
 }
 
-// The preview of a link that passed checkLink(). Never throws for a page that cannot be read:
-// a bot check, an error page or a timeout give only the platform, with complete false,
-// and the user fills in the rest. Throws PreviewError (400) only for a link that may not be opened.
+// A page that cannot be read (bot check, timeout) gives only the platform, and the user fills in the rest.
+// Throws only for a link that may not be opened.
 export async function getPreview(link: URL): Promise<LinkPreview> {
   const key = link.href;
   const hit = cache.get(key);
@@ -53,8 +51,7 @@ async function withPlacePhoto(p: LinkPreview): Promise<LinkPreview> {
   return withCity(withPhotos, place.at);
 }
 
-// A Booking link only tells the country ("Vietnam"). Where Google found the hotel, OpenStreetMap tells its city,
-// so the card says "Phu Quoc, Vietnam" and the stay can go into the Phu Quoc area (osm.ts says why not Google's address).
+// A Booking link only tells the country ("Vietnam"), so the city comes from OpenStreetMap ("Phu Quoc, Vietnam")
 async function withCity(p: LinkPreview, at?: { lat: number; lng: number }): Promise<LinkPreview> {
   if (p.city || !at) return p;
   const found = await cityAt(at.lat, at.lng);
@@ -70,8 +67,7 @@ function withUrlDetails(p: LinkPreview): LinkPreview {
   return { ...fromUrl, ...p, title: p.title ?? fromUrl.title, location: p.location ?? fromUrl.location };
 }
 
-// Every preview downloads someone else's page, so one user may start at most 30 in 10 minutes,
-// counted together for stays added in the Stays tab and links sent in the chat
+// At most 30 previews in 10 minutes per person, for stays and chat links together
 const LIMIT_WINDOW_MS = 10 * 60 * 1000;
 const LIMIT = 30;
 const recent = new Map<string, number[]>();

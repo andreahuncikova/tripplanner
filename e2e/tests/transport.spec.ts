@@ -12,7 +12,7 @@ async function signUp(page: Page, name: string) {
   await expect(page).toHaveURL(/\/dashboard$/)
 }
 
-// page.request sends the browser's log-in cookie by itself, so no header is needed
+// page.request sends the browser's log-in cookie by itself
 const auth = async (_page: Page) => ({})
 
 // Mia's trip to Bali, 12 – 15 March 2027, which Theo joined; the dates are known, so the Stays tab is open

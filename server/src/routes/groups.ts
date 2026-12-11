@@ -14,8 +14,7 @@ import type { ChatMessage, IO, Sessions } from '../types';
 
 const router = Router();
 
-// The invite code is the only thing that protects a trip, so codes must not be guessed by trying many:
-// max 20 unknown codes per IP address in 15 minutes. Codes that exist are not counted.
+// The invite code protects a trip, so at most 20 wrong codes per IP address in 15 minutes
 const codeLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 20,
@@ -25,14 +24,12 @@ const codeLimiter = rateLimit({
   message: { error: 'Too many wrong codes — please try again in 15 minutes' },
 });
 
-// Routes behind authMiddleware can safely read req.user
 const userOf = (req: Request) => (req as AuthRequest).user;
 
 // The sockets, so a change made here reaches everyone who has the trip open (set in server.ts)
 const live = (req: Request) => req.app.locals.live as { io: IO; sessions: Sessions };
 
-// The trip with the code in the URL, only if the logged-in user is a member. Not a member, or no such trip:
-// both give null (404), so the answer does not tell outsiders whether a code exists.
+// Only for members. Not a member and no such trip both give 404, so outsiders cannot tell if a code exists.
 async function findMyTrip(req: Request) {
   const code = normalizeInviteCode(req.params.code);
   return code ? Group.findOne({ inviteCode: code, 'members.userId': userOf(req)._id }) : null;
@@ -54,9 +51,8 @@ function knownDateFields(dates: { start: string; end: string }) {
 // What the dashboard, the sidebar and the trip header get of each trip
 const SUMMARY_FIELDS = 'name inviteCode phase members createdAt tripDuration adminUserId adminUsername tripWindowStart tripWindowEnd finalDate finalDateLabel currency approvedDest datesKnown';
 
-// Create a new trip ("New trip" screen).
-// The old app always started with the destination poll; now the trip starts at the first step it still needs:
-// destination known + dates known = ready to go, destination known = mark free days, otherwise the destination poll.
+// New trip. It starts at the first step it still needs: a known destination skips the poll,
+// known dates skip marking days.
 router.post('/', authMiddleware, async (req, res) => {
   try {
     const input = checkNewTrip(req.body);
@@ -66,7 +62,7 @@ router.post('/', authMiddleware, async (req, res) => {
     const { _id: userId, username, color } = userOf(req);
     const me = await User.findById(userId).select('photo').lean();
     const photo = me?.photo ?? null;
-    // Generate a short random invite code, e.g. "A3BF92C1"
+    // e.g. "A3BF92C1"
     const inviteCode = uuidv4().slice(0,8).toUpperCase();
     const dateFields = knownDates ? knownDateFields(knownDates) : null;
     const phase = destination ? (knownDates ? 'done' : 'calendar') : 'destinations';
@@ -93,8 +89,7 @@ router.post('/', authMiddleware, async (req, res) => {
   }
 });
 
-// Public info used for the invite link preview page and for "Join a trip" before joining.
-// Only the organiser's name is shown, not the other members.
+// For "Join a trip" before joining. Only the organiser's name is shown, not the other members.
 router.get('/:code', codeLimiter, async (req, res) => {
   try {
     const code = normalizeInviteCode(req.params.code);
@@ -110,14 +105,13 @@ router.get('/:code', codeLimiter, async (req, res) => {
   }
 });
 
-// List all groups the logged-in user belongs to
+// The user's trips, for the dashboard
 router.get('/', authMiddleware, async (req, res) => {
   try {
-    // .select() limits which fields are returned
     const groups = await Group.find({ 'members.userId': userOf(req)._id })
       .select(SUMMARY_FIELDS + ' cover')
       .sort('-createdAt').limit(20).lean();
-    // A trip with a destination it has not searched a photo for yet searches now, once (several trips at the same time)
+    // Trips without a photo search for one now, once
     if (coversEnabled()) {
       // When Unsplash does not answer, nothing is saved, so the next visit tries again
       await Promise.all(groups.filter(g => g.approvedDest && g.cover?.query !== g.approvedDest).map(async g => {
@@ -141,8 +135,7 @@ router.get('/', authMiddleware, async (req, res) => {
   }
 });
 
-// One trip for its members (the trip header and Trip settings). Not a member, or no such trip: both 404,
-// so the answer does not tell outsiders whether a code exists and the code limiter is not needed here.
+// One trip for its members (the header and Trip settings)
 router.get('/:code/summary', authMiddleware, async (req, res) => {
   try {
     const code = normalizeInviteCode(req.params.code);
@@ -155,8 +148,7 @@ router.get('/:code/summary', authMiddleware, async (req, res) => {
   }
 });
 
-// The photos of the three tiles on the Plan tab: a stay, something to see and food at the destination, from Unsplash.
-// Searched the first time someone opens the tab after the destination is known, then kept with the trip.
+// The three photo tiles on the Plan tab (stay, sights, food). Searched once, then kept with the trip.
 const TILE_QUERIES = { stays: 'hotel', days: 'sightseeing', costs: 'food' } as const;
 type Tile = keyof typeof TILE_QUERIES;
 
@@ -210,8 +202,7 @@ router.post('/:code/join', codeLimiter, authMiddleware, async (req, res) => {
   }
 });
 
-// "Leave trip" in Trip settings. The organiser can leave too: the next member becomes the organiser,
-// and when the last member leaves, the trip is deleted.
+// "Leave trip". If the organiser leaves, the next member takes over; the last one out deletes the trip.
 router.post('/:code/leave', authMiddleware, async (req, res) => {
   try {
     const g = await findMyTrip(req);
@@ -230,7 +221,6 @@ router.post('/:code/leave', authMiddleware, async (req, res) => {
 });
 
 // Trip settings: the organiser changes the name, the currency or the dates. Only what is sent changes.
-// The old app answered errors here with status 200; now they are 400, 403 and 404.
 router.patch('/:code', authMiddleware, async (req, res) => {
   try {
     const input = checkTripChanges(req.body);
@@ -241,7 +231,7 @@ router.patch('/:code', authMiddleware, async (req, res) => {
     if (!sameId(g.adminUserId, me._id)) return res.status(403).json({ error: 'Only the organiser can change the trip' });
     const { name, currency, dates } = input.value;
     if (currency && !(await isKnownCurrency(currency))) return res.status(400).json({ error: 'There is no exchange rate for this currency' });
-    // Dates the group voted on come from the planning steps; only dates entered when the trip was created can be changed here
+    // Only dates entered when the trip was made can be changed here, not voted ones
     if (dates && !g.datesKnown) return res.status(400).json({ error: 'The group chooses the dates in the Plan tab' });
 
     // Everyone sees what changed in the chat, e.g. "Mia renamed the trip to "Bali 2027"."
@@ -272,7 +262,7 @@ router.patch('/:code', authMiddleware, async (req, res) => {
   }
 });
 
-// "Delete trip" in Trip settings (organiser only). Everyone who has it open is sent back to their trips.
+// "Delete trip" (organiser only). Everyone who has it open is sent back to their trips.
 router.delete('/:code', authMiddleware, async (req, res) => {
   try {
     const g = await findMyTrip(req);
