@@ -57,7 +57,22 @@ export default function register(socket: AppSocket, { io, sessions, userId, user
     } catch (e) { console.error('[dest:approve]', (e as Error).message); }
   });
 
-  // Only who suggested it, or the organiser, may remove it
+  // Only who suggested it, or the organiser, may change or remove it
+  socket.on('dest:edit', async ({ id, name }) => {
+    try {
+      const s = sessions[socket.id];
+      const input = checkDestinationName(name);
+      if (!s || !input.ok) return;
+      const g = await Group.findOne({ inviteCode: s.code });
+      if (!g || g.phase !== 'destinations') return;
+      const dest = g.destinations.find(d => String(d._id) === String(id));
+      if (!dest || (!sameId(dest.byUserId, userId) && !sameId(g.adminUserId, userId))) return;
+      dest.name = input.value;
+      await g.save();
+      io.to(s.code).emit('state', serialize(g, getOnline(sessions, s.code)));
+    } catch (e) { console.error('[dest:edit]', (e as Error).message); }
+  });
+
   socket.on('dest:remove', async destId => {
     try {
       const s = sessions[socket.id];

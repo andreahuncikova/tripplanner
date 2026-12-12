@@ -7,6 +7,7 @@ const API = 'https://api.unsplash.com';
 const TIMEOUT_MS = 4_000;
 // Unsplash asks for these on every link back to them
 const UTM = 'utm_source=tripplanner&utm_medium=referral';
+export const UNSPLASH_URL = `https://unsplash.com/?${UTM}`;
 
 const key = () => process.env.UNSPLASH_ACCESS_KEY;
 export const coversEnabled = () => !!key();

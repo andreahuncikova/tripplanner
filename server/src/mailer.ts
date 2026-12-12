@@ -13,6 +13,8 @@ export interface Mail {
   button?: { label: string; url: string }
 }
 
+export const mailEnabled = () => !!process.env.BREVO_API_KEY;
+
 // Names and addresses go into HTML, so <, > and & must not be read as markup
 const escape = (v: string) => v.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 

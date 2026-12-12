@@ -8,6 +8,7 @@ import registerExpenses from './expenses';
 import registerPayments from './payments';
 import registerTransport from './transport';
 import registerStays from './stays';
+import registerGroup from './group';
 import rateLimit from './rateLimit';
 import type { Ctx, IO, Sessions } from '../types';
 
@@ -31,6 +32,7 @@ export default function registerAllHandlers(io: IO, sessions: Sessions) {
     registerExpenses(socket, ctx);
     registerPayments(socket, ctx);   // Settle up
     registerTransport(socket, ctx);
+    registerGroup(socket, ctx);      // leave or delete a trip (old app)
     registerStays(socket, ctx);
   });
 }
