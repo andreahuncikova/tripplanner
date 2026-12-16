@@ -1,7 +1,6 @@
-// The shared building blocks of every screen: import { Button, Card } from '../components/ui'
+// The shared building blocks of every screen: import { Button, Input } from '../components/ui'
 export { Button } from './Button'
 export { Input } from './Input'
-export { Card } from './Card'
 export { Avatar, AvatarGroup } from './Avatar'
 export { Modal } from './Modal'
 export { ConfirmModal } from './ConfirmModal'

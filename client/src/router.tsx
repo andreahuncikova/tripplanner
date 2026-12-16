@@ -12,7 +12,6 @@ import ErrorPage from './pages/ErrorPage'
 import Profile from './pages/Profile'
 import ConfirmEmail from './pages/ConfirmEmail'
 import ResetPassword from './pages/ResetPassword'
-import UiGallery from './pages/UiGallery'
 import TripLayout from './pages/trip/TripLayout'
 import TripSettings from './pages/trip/TripSettings'
 import { BudgetSection, ChatSection, ItinerarySection, PlanSection, StaysSection, TransportSection, TripIndex } from './pages/trip/sections'
@@ -31,8 +30,6 @@ export const router = createBrowserRouter([
       { path: 'confirm-email', element: <ConfirmEmail /> },
       // The link in the "Forgot password?" e-mail; works without logging in
       { path: 'reset-password', element: <ResetPassword /> },
-      // Overview of the UI components, for checking them against the mockups.
-      { path: 'ui',    element: <UiGallery /> },
       {
         // Pages below need a logged-in user and sit next to the sidebar on desktop.
         element: <RequireAuth />,
