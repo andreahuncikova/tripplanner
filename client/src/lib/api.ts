@@ -33,4 +33,6 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
 }
 
 // A ticket for the socket or an upload: it works for 2 minutes, only for that (the server's session.ts)
-export const getTicket = () => api<{ ticket: string }>('/api/auth/ticket').then(r => r.ticket)
+// Gives up after 10 s, so a sleeping server cannot hold the socket's connection open until it expires
+export const getTicket = () =>
+  api<{ ticket: string }>('/api/auth/ticket', { signal: AbortSignal.timeout(10_000) }).then(r => r.ticket)

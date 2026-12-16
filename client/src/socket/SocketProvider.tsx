@@ -22,12 +22,22 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     const s: TripSocket = io(SERVER_URL || undefined, {
       auth: cb => { getTicket().then(ticket => cb({ ticket }), () => cb({})) },
     })
-    s.on('connect', () => setConnected(true))
+    // When the server refuses the ticket (e.g. it was still waking up), Socket.IO does not try again by itself,
+    // so we do, waiting a bit longer each time (2, 4, 8 … at most 30 seconds)
+    let retry: ReturnType<typeof setTimeout> | undefined
+    let tries = 0
+    s.on('connect', () => { tries = 0; setConnected(true) })
     s.on('disconnect', () => setConnected(false))
+    s.on('connect_error', () => {
+      if (s.active) return
+      clearTimeout(retry)
+      retry = setTimeout(() => s.connect(), Math.min(30_000, 2_000 * 2 ** tries++))
+    })
     setSocket(s)
 
     // Log out or a changed name or photo: close this connection
     return () => {
+      clearTimeout(retry)
       s.disconnect()
       setSocket(null)
       setConnected(false)
